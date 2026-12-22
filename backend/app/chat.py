@@ -117,7 +117,7 @@ async def agent(t, u, raw, state, emit):
 
         # Persist unambiguous whole-rupee ceilings before model-selected operations.
         ceiling = re.search(
-            r"\b(under|below|within|at most|budget(?: of)?|up to)\s*(?:\u20b9|rs\.?|inr)?\s*(\d+)\b(?![.,]\d)",
+            r"\b(under|below|within|at most|budget(?: of)?|up to)\s*(?:\u20b9|rs\.?|inr)?\s*(\d+)\b(?![.,]\d)(?!\s*(?:minutes?|mins?|hours?|km)\b)",
             text,
         )
         if (
@@ -135,6 +135,15 @@ async def agent(t, u, raw, state, emit):
             emit("cart_updated", current)
             state["history"].append({"set_budget": current})
 
+        seen = set()
+        clarify = bool(
+            len(state["history"]) == 1
+            and re.fullmatch(
+                r"(?:please )?(?:add|order|remove|swap) (?:it|that|this)(?: please)?",
+                text,
+            )
+        )
+
         async def step(s):
             name, args = t.action, t.args
             if not name:
@@ -150,26 +159,51 @@ async def agent(t, u, raw, state, emit):
                     for x in specs
                     if x.name in allowed and not (ceiling and x.name == "set_budget")
                 ]
-                context = json.dumps([profile, s["history"][-14:]], ensure_ascii=False)
+                context = json.dumps(
+                    {
+                        "profile": profile,
+                        "recent_turns": s["history"][-14:],
+                        "current_request": t.text,
+                        "instruction": "Ask exactly one question to identify the dish. No item has been selected."
+                        if clarify
+                        else "Respond to current_request using completed results.",
+                        "completed_this_turn": list(seen),
+                    },
+                    ensure_ascii=False,
+                )
                 async with genai.Client(api_key=os.environ["GEMINI_API_KEY"]).aio as ai:
                     stream = await ai.models.generate_content_stream(
                         model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
                         contents=context,
                         config=types.GenerateContentConfig(
+                            temperature=0.1,
                             system_instruction=Path(__file__)
                             .with_name("prompt.txt")
                             .read_text(encoding="utf-8-sig"),
-                            tools=[types.Tool(function_declarations=decl)],
+                            tools=None
+                            if clarify
+                            else [types.Tool(function_declarations=decl)],
                             automatic_function_calling={"disable": True},
                         ),
                     )
+                    m = None
                     async for chunk in stream:
-                        if chunk.function_calls:
+                        if chunk.usage_metadata:
+                            m = chunk.usage_metadata
+                        if chunk.function_calls and not clarify and not name:
                             call = chunk.function_calls[0]
                             name, args = call.name, dict(call.args or {})
-                            break
-                        if chunk.text:
+                        elif chunk.text and not name:
                             emit("text_delta", chunk.text)
+                if m:
+                    emit(
+                        "usage",
+                        dict(
+                            input=m.prompt_token_count or 0,
+                            output=m.candidates_token_count or 0,
+                            thoughts=m.thoughts_token_count or 0,
+                        ),
+                    )
                 if not name or name not in allowed:
                     return {"done": True}
                 if name == "cancel_order" and not re.search(r"\bcancel\b", text):
@@ -182,6 +216,25 @@ async def agent(t, u, raw, state, emit):
                 ):
                     emit("text_delta", "Please enter your budget in rupees.")
                     return {"done": True}
+                if name in ("search_restaurants", "get_menu", "optimize_cart"):
+                    if re.search(r"\bspicy\b", text) and "less spicy" not in text:
+                        args["spice"] = max(args.get("spice") or 0, 2)
+                    eta_limit = re.search(
+                        r"\b(within|under|below|in|at most)\s*(\d+)\s*min", text
+                    )
+                    if eta_limit:
+                        limit = int(eta_limit[2]) - int(
+                            eta_limit[1] in ("under", "below")
+                        )
+                        args["max_eta"] = min(limit, args.get("max_eta") or limit)
+                key = json.dumps([name, args], sort_keys=True)
+                if key in seen:
+                    emit(
+                        "text_delta",
+                        "I stopped before repeating the same action. Please review the current results.",
+                    )
+                    return {"done": True}
+                seen.add(key)
             emit("tool_start", name)
             result = await client.call_tool(name, args)
             data = result.structuredContent or {"error": "INVALID_ARGUMENTS"}
@@ -233,6 +286,12 @@ async def chat(t: Turn, u=Depends(who), h=Depends(bearer)):
     with tx() as db:
         if t.session:
             state = owned(db, u, t.session).state
+            # An interrupted or failed turn cannot leave stale consent active.
+            db.execute(
+                sessions.update()
+                .where(sessions.c.id == t.session)
+                .values(state={**state, "pending": {}})
+            )
         else:
             t.session = uid()
             state = {"history": [], "pending": {}, "done": False}
@@ -273,7 +332,13 @@ async def chat(t: Turn, u=Depends(who), h=Depends(bearer)):
                             session=t.session, role="assistant", body="".join(output)
                         )
                     )
-            except Exception:
+            except Exception as error:
+                if "429" in str(error) or "RESOURCE_EXHAUSTED" in str(error):
+                    emit(
+                        "tool_error",
+                        "Gemini rate limit reached. Try again later or use the cart controls.",
+                    )
+                    return
                 emit(
                     "tool_error",
                     "Request interrupted. Check the cart and orders before retrying.",

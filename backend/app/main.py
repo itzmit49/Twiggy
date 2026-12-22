@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mcp.server.fastmcp import FastMCP
 from .auth import *
 from .commerce import run
+from .outputs import outputs
 
 
 def make_server():
@@ -94,7 +95,7 @@ class Menu(Search):
 
 class Change(Input):
     dish_id: str = ""
-    quantity: int = 1
+    quantity: int = Field(1, strict=True)
     action: Literal["add", "set", "remove", "swap", "clear"] = "add"
     replace_id: str | None = None
 
@@ -119,7 +120,13 @@ class Budget(Input):
     budget: int
 
 
+class Optimize(Search):
+    quantity: int = Field(1, ge=1, le=20, strict=True)
+
+
 tools = dict(
+    optimize_cart=Optimize,
+    similar=Search,
     search_restaurants=Search,
     get_menu=Menu,
     add_to_cart=Change,
@@ -131,7 +138,7 @@ tools = dict(
     set_budget=Budget,
     approve_high_value=Confirm,
     history=Input,
-    usual=Input,
+    usual=Search,
 )
 
 
@@ -143,15 +150,18 @@ def register(name, model):
 
     tool.__name__ = name
     tool.__signature__ = inspect.signature(model).replace(
-        return_annotation=dict[str, object]
+        return_annotation=outputs[name]
     )
     tool.__annotations__ = {k: v.annotation for k, v in model.model_fields.items()} | {
-        "return": dict[str, object]
+        "return": outputs[name]
     }
     registered.append(
         (
             tool,
-            name.replace("_", " ")
+            {
+                "search_restaurants": "Search eligible dishes. query is literal name substring only. spice is minimum heat 0-3. max_eta in minutes. budget includes delivery.",
+                "add_to_cart": "Change cart. add increments, set assigns quantity, swap replaces replace_id with dish_id, remove deletes dish_id, clear empties cart.",
+            }.get(name, name.replace("_", " "))
             + ". Prices in INR. ETA in minutes. Swap replaces replace_id with dish_id.",
         )
     )
@@ -222,3 +232,23 @@ def forget(u=Depends(who)):
         db.execute(prefs.delete().where(prefs.c.owner == u))
         db.execute(prefs.insert().values(owner=u, data={"since": time.time()}))
     return {"ok": True}
+
+
+from .recommend import Favorites
+
+
+@api.get("/api/preferences")
+def view_memory(u=Depends(who)):
+    return run(u, "preferences")
+
+
+@api.put("/api/preferences")
+def save_memory(body: Favorites, u=Depends(who)):
+    with tx() as db:
+        db.execute(select(carts).where(carts.c.owner == u).with_for_update())
+        data = db.scalar(select(prefs.c.data).where(prefs.c.owner == u)) or {}
+        db.execute(prefs.delete().where(prefs.c.owner == u))
+        db.execute(
+            prefs.insert().values(owner=u, data={**data, "explicit": body.model_dump()})
+        )
+    return run(u, "preferences")

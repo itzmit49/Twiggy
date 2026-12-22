@@ -25,7 +25,11 @@ async def flow():
             ),
             ClientSession(read, write) as s,
         ):
-            await s.initialize()
+            assert (await s.initialize()).capabilities.tools
+            for spec in (await s.list_tools()).tools:
+                assert spec.inputSchema["type"] == "object"
+                assert "error" in spec.outputSchema["properties"]
+                assert "user_id" not in spec.inputSchema["properties"]
             assert {t.name for t in (await s.list_tools()).tools} == set(tools)
 
             async def call(name, **kw):
@@ -37,6 +41,10 @@ async def flow():
                 "dish_id"
             ] == "d1"
             assert (await call("get_menu", restaurant_id="r1"))["dishes"]
+            assert (await call("add_to_cart", dish_id="d3")) == {
+                "error": "ALLERGEN_CONFLICT"
+            }
+            assert (await call("optimize_cart", quantity=2, budget=260))["total"] <= 260
             await call("add_to_cart", dish_id="d1", quantity=2)
             assert (await call("view_cart"))["total"] == 260
             key = (await call("preview_order"))["confirmation_id"]

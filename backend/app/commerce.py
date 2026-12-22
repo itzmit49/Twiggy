@@ -174,31 +174,54 @@ def execute(db, u, op, **a):
         )
     }
     budget = cart.budget if cart.budget is not None else p["budget"] * 100
-    if op == "usual":
-        from collections import Counter
+    if op in ("usual", "similar", "preferences", "optimize_cart"):
+        from .recommend import plan, memory, score
 
-        counts = Counter()
-        since = (db.scalar(select(prefs.c.data).where(prefs.c.owner == u)) or {}).get(
-            "since", 0
-        )
+        config = db.scalar(select(prefs.c.data).where(prefs.c.owner == u)) or {}
+        past = []
         for oid in db.scalars(
-            select(orders.c.id).where(orders.c.owner == u, orders.c.start > since)
+            select(orders.c.id)
+            .where(orders.c.owner == u, orders.c.start > config.get("since", 0))
+            .order_by(orders.c.start.desc())
         ):
-            order = track(db, u, oid)
-            if order["status"] == "DELIVERED":
-                for x in order["items"]:
-                    counts[x["dish_id"]] += x["quantity"]
-        eligible = execute(db, u, "search_restaurants")["dishes"]
-        return {
-            "dishes": sorted(
-                [
-                    dict(x, frequency=counts[x["dish_id"]])
-                    for x in eligible
-                    if counts[x["dish_id"]]
-                ],
-                key=lambda x: -x["frequency"],
+            row = track(db, u, oid)
+            if row["status"] == "DELIVERED":
+                past.append(row)
+        m = memory(past, config.get("explicit", {}))
+        if op == "preferences":
+            return m
+        eligible = execute(db, u, "search_restaurants", **a)["dishes"]
+        if op == "optimize_cart":
+            cap = a.get("budget")
+            return plan(
+                eligible,
+                a.get("quantity", 1),
+                min(budget // 100, cap if cap is not None else budget // 100),
+                m,
             )
-        }
+        if op == "usual":
+            return {
+                "dishes": sorted(
+                    [
+                        dict(x, frequency=m["dishes"][x["dish_id"]])
+                        for x in eligible
+                        if x["dish_id"] in m["dishes"]
+                    ],
+                    key=lambda x: -x["frequency"],
+                )
+            }
+        if not past:
+            return {"dishes": []}
+        last = past[0]["items"]
+        related = [
+            x
+            for x in eligible
+            if any(
+                x["cuisine"] == y["cuisine"] and x["dish_id"] != y["dish_id"]
+                for y in last
+            )
+        ]
+        return {"dishes": sorted(related, key=lambda x: -score(x, m))}
     if op in ("search_restaurants", "get_menu"):
         out = []
         for d in ds.values():
@@ -349,7 +372,13 @@ def execute(db, u, op, **a):
         return dict(
             **summary, confirmation_id=key, expires=expiry, high_value_required=high
         )
-    require(check.digest == digest(summary), "CART_CHANGED")
+    require(
+        check.digest == digest(summary)
+        and check.total == total
+        and check.address == p["address"],
+        "CART_CHANGED",
+    )
+    require(time.time() < check.expires, "CONFIRMATION_EXPIRED")
     if op == "approve_high_value":
         require(high, "FORBIDDEN")
         db.execute(checks.update().where(checks.c.id == key).values(state="approved"))
