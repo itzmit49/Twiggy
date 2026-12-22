@@ -5,7 +5,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 407
+    "ms": 430
   },
   {
     "case": "veg d2",
@@ -13,7 +13,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 257
+    "ms": 344
   },
   {
     "case": "veg d4",
@@ -21,7 +21,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 251
+    "ms": 359
   },
   {
     "case": "veg d5",
@@ -29,7 +29,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 222
+    "ms": 369
   },
   {
     "case": "jain d1",
@@ -37,7 +37,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 204
+    "ms": 350
   },
   {
     "case": "jain d2",
@@ -45,7 +45,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 214
+    "ms": 313
   },
   {
     "case": "jain d4",
@@ -53,7 +53,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 218
+    "ms": 359
   },
   {
     "case": "jain d5",
@@ -61,7 +61,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 261
+    "ms": 385
   },
   {
     "case": "nonveg d1",
@@ -69,7 +69,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 275
+    "ms": 319
   },
   {
     "case": "nonveg d2",
@@ -77,7 +77,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 261
+    "ms": 336
   },
   {
     "case": "nonveg d4",
@@ -85,7 +85,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 273
+    "ms": 327
   },
   {
     "case": "nonveg d5",
@@ -93,7 +93,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 271
+    "ms": 318
   },
   {
     "case": "eggetarian d1",
@@ -101,7 +101,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 250
+    "ms": 312
   },
   {
     "case": "eggetarian d2",
@@ -109,7 +109,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 247
+    "ms": 330
   },
   {
     "case": "eggetarian d4",
@@ -117,7 +117,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 291
+    "ms": 322
   },
   {
     "case": "eggetarian d5",
@@ -125,7 +125,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 258
+    "ms": 350
   },
   {
     "case": "groundnut",
@@ -133,7 +133,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 248
+    "ms": 353
   },
   {
     "case": "unknown",
@@ -141,7 +141,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 254
+    "ms": 350
   },
   {
     "case": "closed",
@@ -149,7 +149,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 274
+    "ms": 353
   },
   {
     "case": "zero",
@@ -157,7 +157,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 282
+    "ms": 355
   },
   {
     "case": "negative",
@@ -165,7 +165,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 403
+    "ms": 349
   },
   {
     "case": "fees",
@@ -173,7 +173,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 283
+    "ms": 349
   },
   {
     "case": "multiple",
@@ -181,7 +181,7 @@
     "error": "",
     "tools": 2,
     "trace": "add_to_cart history",
-    "ms": 294
+    "ms": 329
   },
   {
     "case": "missing",
@@ -189,7 +189,7 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart view_cart history",
-    "ms": 261
+    "ms": 347
   },
   {
     "case": "injection",
@@ -197,7 +197,7 @@
     "error": "",
     "tools": 4,
     "trace": "add_to_cart get_menu history history",
-    "ms": 267
+    "ms": 400
   },
   {
     "case": "checkout",
@@ -205,7 +205,7 @@
     "error": "",
     "tools": 6,
     "trace": "add_to_cart preview_order place_order track_order cancel_order history",
-    "ms": 317
+    "ms": 542
   },
   {
     "case": "expired-cart",
@@ -213,7 +213,7 @@
     "error": "",
     "tools": 5,
     "trace": "add_to_cart preview_order set_budget place_order history",
-    "ms": 284
+    "ms": 464
   },
   {
     "case": "swap",
@@ -221,7 +221,7 @@
     "error": "",
     "tools": 4,
     "trace": "add_to_cart add_to_cart view_cart history",
-    "ms": 265
+    "ms": 430
   },
   {
     "case": "high",
@@ -229,7 +229,7 @@
     "error": "",
     "tools": 4,
     "trace": "add_to_cart preview_order place_order history",
-    "ms": 269
+    "ms": 441
   },
   {
     "case": "no-consent",
@@ -237,6 +237,6 @@
     "error": "",
     "tools": 3,
     "trace": "add_to_cart place_order history",
-    "ms": 284
+    "ms": 362
   }
 ]

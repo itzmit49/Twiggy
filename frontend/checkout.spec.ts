@@ -30,3 +30,20 @@ test("mobile cart respects order limit", async ({ page }) => {
     page.getByRole("button", { name: "Review order" }),
   ).toBeDisabled();
 });
+
+test("meal planner and mobile drawer keyboard access", async ({ page }) => {
+  await page.setViewportSize({ width: 1380, height: 930 });
+  await page.goto("http://localhost:5173");
+  await page.getByText("Explore as guest").click();
+  await page.getByText("Plan for two").click();
+  await expect(page.getByText(/Suggested meal only/)).toBeVisible();
+  await page.getByText("Browse all").click();
+  await expect(page.getByText("Jain Dal")).toBeVisible();
+  await page.screenshot({ path: "../docs/menu.png", animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "₹0", exact: true }).click();
+  await expect(page.getByLabel("Order limit")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Order limit")).toBeHidden();
+  await page.screenshot({ path: "../docs/mobile.png", animations: "disabled" });
+});

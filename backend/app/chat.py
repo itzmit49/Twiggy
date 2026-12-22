@@ -360,3 +360,15 @@ async def chat(t: Turn, u=Depends(who), h=Depends(bearer)):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@api.post("/api/sessions/{sid}/dismiss")
+def dismiss(sid: str, u=Depends(who)):
+    with tx() as db:
+        state = owned(db, u, sid).state
+        db.execute(
+            sessions.update()
+            .where(sessions.c.id == sid)
+            .values(state={**state, "pending": {}})
+        )
+    return {"ok": True}

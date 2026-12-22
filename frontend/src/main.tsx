@@ -1,9 +1,12 @@
+import { Voice } from "./Voice";
 import { Button } from "./button";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { motion } from "framer-motion";
 import { Soup, ShoppingBag, ArrowUp, ShieldCheck } from "lucide-react";
 import "./style.css";
+import "./phase2.css";
+import { DishArt } from "./DishArt";
 const base = import.meta.env.VITE_API_URL || "";
 const initial = {
   diet: "veg",
@@ -23,7 +26,8 @@ function App() {
     [text, X] = useState(""),
     [status, S] = useState(""),
     [sid, I] = useState(""),
-    [logs, L] = useState<string[]>([]),
+    [dictated, dictate] = useState(false),
+    [logs, L] = useState<{ role: string; body: string }[]>([]),
     [history, H] = useState<any[]>([]),
     [busy, B] = useState(false),
     [panel, D] = useState(""),
@@ -31,6 +35,40 @@ function App() {
     [email, E] = useState(""),
     [password, A] = useState(""),
     [query, Q] = useState("");
+  const [memory, M] = useState<any>(),
+    [activity, J] = useState(""),
+    [plan, V] = useState<any>();
+  useEffect(() => {
+    if (!panel) return;
+    const trigger = document.activeElement as HTMLElement;
+    const drawer = document.querySelector("aside.open") as HTMLElement;
+    drawer?.querySelector<HTMLButtonElement>("button.mobile")?.focus();
+    function keys(e: KeyboardEvent) {
+      if (e.key === "Escape") D("");
+      if (e.key === "Tab" && drawer) {
+        const nodes = Array.from(
+          drawer.querySelectorAll<HTMLElement>(
+            "button:not(:disabled),input,summary,select",
+          ),
+        ).filter((n) => n.offsetWidth);
+        if (document.activeElement === nodes.at(-1) && !e.shiftKey) {
+          e.preventDefault();
+          nodes[0]?.focus();
+        } else if (e.shiftKey && document.activeElement === nodes[0]) {
+          e.preventDefault();
+          nodes.at(-1)?.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      trigger?.focus();
+    };
+  }, [panel]);
+  useEffect(() => {
+    if (review) document.querySelector<HTMLElement>(".review")?.focus();
+  }, [review]);
   async function request(
     path: string,
     data?: any,
@@ -77,6 +115,14 @@ function App() {
       S(String(e));
     }
   }
+  useEffect(() => {
+    if (!token) return;
+    function sync() {
+      refresh().catch(() => S("Refresh failed. Please sign in again."));
+    }
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, [token]);
   async function refresh() {
     C(await get("view_cart", {}));
     H(await get("sessions"));
@@ -126,28 +172,51 @@ function App() {
   async function send(action = "", args: any = {}, message = "") {
     if (busy) return;
     B(true);
+    J("");
+    V(null);
     S("");
     R(null);
     D("");
     X("");
     let reply = "";
-    const before = [...logs, message || action.replaceAll("_", " ")];
+    const before = message ? [...logs, { role: "user", body: message }] : logs;
+    dictate(false);
     L(before);
     try {
       await read(
         await request("chat", { session: sid, text: message, action, args }),
         (k, v) => {
           if (k === "message_start") I(v);
+          if (k === "tool_start") J(v.replaceAll("_", " "));
           if (k === "tool_start") S(v.replaceAll("_", " ") + "…");
-          if (k === "tool_error") S(v.replaceAll("_", " "));
+          if (k === "tool_error") {
+            S(
+              (
+                {
+                  ALLERGEN_CONFLICT:
+                    "The allergen label conflicts with your profile or is unknown.",
+                  DIET_VIOLATION: "That dish does not fit your diet.",
+                  BUDGET_EXCEEDED:
+                    "That would exceed your limit including delivery.",
+                  SINGLE_RESTAURANT: "Choose dishes from one kitchen per cart.",
+                  CART_CHANGED: "The cart changed. Review it again.",
+                  NO_FEASIBLE_COMBINATION:
+                    "No kitchen can serve that many within your limits. Try fewer portions.",
+                } as Record<string, string>
+              )[v] || v.replaceAll("_", " "),
+            );
+            if (v === "NO_FEASIBLE_COMBINATION") F([]);
+          }
           if (k === "text_delta") {
             reply += v;
-            L([...before, reply]);
+            L([...before, { role: "assistant", body: reply }]);
           }
           if (k === "confirmation_required") R(v);
           if (k === "tool_result") {
             S("");
             const d = v.data;
+            if (v.name === "optimize_cart") V(d);
+            if (v.name === "history" && !d.orders.length) S("No orders yet.");
             if (d.dishes) {
               F(d.dishes);
               if (!d.dishes.length) S("No matches within your limits.");
@@ -281,10 +350,70 @@ function App() {
             Save changes
           </button>
         </details>
+        <details
+          onToggle={async (e) => {
+            if (e.currentTarget.open) M(await get("preferences"));
+          }}
+        >
+          <summary>Taste preferences</summary>
+          {memory && (
+            <>
+              <p>
+                Typical spend{" "}
+                {memory.typical_budget
+                  ? "INR " + memory.typical_budget
+                  : "pending delivery"}
+              </p>
+              <p>
+                {Object.keys(memory.cuisines).join(", ") ||
+                  "No favorite cuisines yet"}
+              </p>
+              <p>Favorite heat {memory.spice ?? "unknown"}</p>
+              <form
+                className="grid"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget);
+                  M(
+                    await get(
+                      "preferences",
+                      {
+                        cuisine: fd.get("cuisine"),
+                        spice:
+                          fd.get("heat") === "" ? null : Number(fd.get("heat")),
+                      },
+                      "PUT",
+                    ),
+                  );
+                  S("Preferences saved");
+                }}
+              >
+                <input
+                  name="cuisine"
+                  aria-label="Preferred cuisine"
+                  placeholder="Preferred cuisine"
+                  defaultValue={memory.explicit.cuisine}
+                />
+                <input
+                  name="heat"
+                  type="number"
+                  min="0"
+                  max="3"
+                  aria-label="Preferred heat"
+                  placeholder="Heat 0 to 3"
+                  defaultValue={memory.explicit.spice}
+                />
+                <button>Save preferences</button>
+              </form>
+            </>
+          )}
+        </details>
+        <button onClick={() => send("similar")}>Like my last order</button>
         <button onClick={() => send("usual")}>My usual</button>
         <button
           onClick={async () => {
             await get("preferences", undefined, "DELETE");
+            M(undefined);
             F([]);
             S("Preferences cleared");
           }}
@@ -310,7 +439,7 @@ function App() {
             key={h.id}
             onClick={async () => {
               I(h.id);
-              L((await get("sessions/" + h.id)).map((x) => x.body));
+              L(await get("sessions/" + h.id));
               D("");
               R(null);
             }}
@@ -356,6 +485,9 @@ function App() {
             >
               Jain friendly
             </button>
+            <button onClick={() => send("optimize_cart", { quantity: 2 })}>
+              Plan for two
+            </button>
           </div>
           <form
             onSubmit={(e) => {
@@ -371,11 +503,28 @@ function App() {
             <button>Search</button>
           </form>
           {logs.slice(-5).map((x, i) => (
-            <p key={i}>{x}</p>
+            <p
+              className={"bubble" + (x.role === "assistant" ? "" : " mine")}
+              key={i}
+            >
+              {x.body}
+            </p>
           ))}
+          {activity && (
+            <small>
+              {busy ? "Running" : "Last tool"} - {activity}
+            </small>
+          )}
           <p role="status">{status}</p>
+          {plan && (
+            <p>
+              {plan.restaurant} ?{" "}
+              {plan.dishes.map((x) => x.quantity + " ? " + x.name).join(", ")} ?
+              INR {plan.total} with delivery. Suggested meal only.
+            </p>
+          )}
           {review && (
-            <article>
+            <article className="review" tabIndex={-1}>
               <h2>Review order</h2>
               {review.items.map((x) => (
                 <p key={x.dish_id}>
@@ -402,8 +551,9 @@ function App() {
                   : "Confirm order"}
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   R(null);
+                  if (sid) await get("sessions/" + sid + "/dismiss", {});
                   D("cart");
                 }}
               >
@@ -418,27 +568,29 @@ function App() {
                 {o.restaurant} · {o.status}
               </h2>
               <p>{o.items.map((x) => x.name).join(", ")}</p>
-              {(o.status === "CANCELLED"
-                ? ["CANCELLED"]
-                : [
-                    "PLACED",
-                    "ACCEPTED",
-                    "PREPARING",
-                    "OUT_FOR_DELIVERY",
-                    "DELIVERED",
-                  ]
-              ).map((k) => (
-                <small
-                  key={k}
-                  className={
-                    o.timeline.some((x) => x.status === k)
-                      ? "safe"
-                      : "opacity-40"
-                  }
-                >
-                  {k}{" "}
-                </small>
-              ))}
+              <div className="timeline">
+                {(o.status === "CANCELLED"
+                  ? ["CANCELLED"]
+                  : [
+                      "PLACED",
+                      "ACCEPTED",
+                      "PREPARING",
+                      "OUT_FOR_DELIVERY",
+                      "DELIVERED",
+                    ]
+                ).map((k) => (
+                  <small
+                    key={k}
+                    className={
+                      o.timeline.some((x) => x.status === k)
+                        ? "safe"
+                        : "opacity-40"
+                    }
+                  >
+                    {k}{" "}
+                  </small>
+                ))}
+              </div>
               {["PLACED", "ACCEPTED"].includes(o.status) && (
                 <button
                   onClick={() => send("cancel_order", { order_id: o.order_id })}
@@ -460,6 +612,7 @@ function App() {
                 animate={{ opacity: 1, y: 0 }}
                 key={x.dish_id}
               >
+                <DishArt name={x.name} />
                 <small>
                   ★ {x.rating} · ~{x.eta} min
                 </small>
@@ -474,7 +627,16 @@ function App() {
                 </p>
                 <button
                   disabled={busy}
-                  onClick={() => edit(x.dish_id, 1, swap ? "swap" : "add")}
+                  onClick={() =>
+                    edit(
+                      x.dish_id,
+                      swap
+                        ? cart.items.find((item) => item.dish_id === swap)
+                            ?.quantity || 1
+                        : 1,
+                      swap ? "swap" : "add",
+                    )
+                  }
                 >
                   {swap ? "Replace" : "Add"} · ₹{x.price}
                 </button>
@@ -486,10 +648,27 @@ function App() {
           className="composer"
           onSubmit={(e) => {
             e.preventDefault();
+            if (
+              dictated &&
+              /^(yes|haan|confirm|place|approve)/i.test(text.trim())
+            ) {
+              S("Use the review controls to confirm a purchase.");
+              return;
+            }
             if (text.trim()) send("", {}, text);
           }}
         >
+          <Voice
+            answer={
+              logs.filter((x) => x.role === "assistant").at(-1)?.body || ""
+            }
+            onTranscript={(s) => {
+              dictate(true);
+              X(s);
+            }}
+          />
           <input
+            aria-label="Message Genie"
             value={text}
             onChange={(e) => X(e.target.value)}
             placeholder="Ask Genie about food…"
@@ -504,6 +683,9 @@ function App() {
           Close
         </button>
         <h2>Your cart</h2>
+        {!cart.items.length && (
+          <p>Choose a dish to start. Delivery is INR 20 per order.</p>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -527,6 +709,7 @@ function App() {
             <b>{x.name}</b>
             <p>₹{x.price * x.quantity}</p>
             <button
+              aria-label={"Decrease " + x.name}
               onClick={() =>
                 edit(
                   x.dish_id,
@@ -538,7 +721,10 @@ function App() {
               −
             </button>{" "}
             {x.quantity}{" "}
-            <button onClick={() => edit(x.dish_id, x.quantity + 1, "set")}>
+            <button
+              aria-label={"Increase " + x.name}
+              onClick={() => edit(x.dish_id, x.quantity + 1, "set")}
+            >
               +
             </button>
             <button
@@ -555,12 +741,21 @@ function App() {
           Subtotal ₹{cart.subtotal} · Delivery ₹{cart.fees}
         </p>
         <h2>Total ₹{cart.total}</h2>
-        <progress max={cart.budget} value={cart.total} />
+        <progress
+          aria-label="Budget used"
+          data-warning={!cart.within_budget}
+          max={cart.budget}
+          value={cart.total}
+        />
         <p>
           Budget ₹{cart.budget} · ~{cart.eta} min
         </p>
         <p className="safe">
-          {cart.safe ? "Catalogue checks passed" : cart.warnings?.join(", ")}
+          {!cart.items.length
+            ? ""
+            : cart.safe
+              ? "Catalogue checks passed"
+              : cart.warnings?.join(", ")}
         </p>
         <small>Catalogue labels cannot rule out cross-contact.</small>
         <button
