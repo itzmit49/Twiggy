@@ -1,4 +1,4 @@
-﻿import asyncio,json,os,re
+import asyncio, json, os, re
 from typing import TypedDict
 from pathlib import Path
 import httpx
@@ -8,139 +8,290 @@ from langgraph.graph import StateGraph, START, END
 from fastapi.responses import StreamingResponse
 from .auth import *
 
-class Turn(BaseModel):
-    session:str=''
-    text:str=Field(default='',max_length=2000)
-    action:str=''
-    args:dict={}
-class State(TypedDict):
-    history:list
-    pending:dict
-    done:bool
 
-def event(kind,data):return 'event: '+kind+'\ndata: '+json.dumps(data,ensure_ascii=False)+'\n\n'
-def owned(db,u,sid):
-    row=db.execute(select(sessions).where(sessions.c.owner==u,sessions.c.id==sid)).first()
-    if not row:raise HTTPException(404)
+class Turn(BaseModel):
+    session: str = ""
+    text: str = Field(default="", max_length=2000)
+    action: str = ""
+    args: dict = {}
+
+
+class State(TypedDict):
+    history: list
+    pending: dict
+    done: bool
+
+
+def event(kind, data):
+    return "event: " + kind + "\ndata: " + json.dumps(data, ensure_ascii=False) + "\n\n"
+
+
+def owned(db, u, sid):
+    row = db.execute(
+        select(sessions).where(sessions.c.owner == u, sessions.c.id == sid)
+    ).first()
+    if not row:
+        raise HTTPException(404)
     return row
-@api.get('/api/sessions')
+
+
+@api.get("/api/sessions")
 def listing(u=Depends(who)):
     with engine.connect() as db:
-        return [dict(x) for x in db.execute(select(sessions.c.id,sessions.c.created).where(sessions.c.owner==u).order_by(sessions.c.created.desc())).mappings()]
-@api.get('/api/sessions/{sid}')
-def conversation(sid:str,u=Depends(who)):
-    with engine.connect() as db:
-        owned(db,u,sid)
-        return [dict(x) for x in db.execute(select(messages.c.role,messages.c.body).where(messages.c.session==sid).order_by(messages.c.created)).mappings()]
+        return [
+            dict(x)
+            for x in db.execute(
+                select(sessions.c.id, sessions.c.created)
+                .where(sessions.c.owner == u)
+                .order_by(sessions.c.created.desc())
+            ).mappings()
+        ]
 
-async def agent(t,u,raw,state,emit):
-    url=os.getenv('MCP_URL','http://127.0.0.1:8000/mcp')
-    async with httpx.AsyncClient(headers={'Authorization':'Bearer '+raw},timeout=20) as http, streamable_http_client(url,http_client=http) as (read,write,_),ClientSession(read,write) as client:
+
+@api.get("/api/sessions/{sid}")
+def conversation(sid: str, u=Depends(who)):
+    with engine.connect() as db:
+        owned(db, u, sid)
+        return [
+            dict(x)
+            for x in db.execute(
+                select(messages.c.role, messages.c.body)
+                .where(messages.c.session == sid)
+                .order_by(messages.c.created)
+            ).mappings()
+        ]
+
+
+async def agent(t, u, raw, state, emit):
+    url = os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp")
+    async with (
+        httpx.AsyncClient(
+            headers={"Authorization": "Bearer " + raw}, timeout=20
+        ) as http,
+        streamable_http_client(url, http_client=http) as (read, write, _),
+        ClientSession(read, write) as client,
+    ):
         await client.initialize()
-        specs=(await client.list_tools()).tools
-        allowed={x.name for x in specs}-{'place_order','approve_high_value'}
-        pending=state['pending']
-        text=t.text.strip().lower().rstrip('!.')
-        approved=text in ('yes','confirm order','yes, place the order','place the order','haan, order confirm karo')
+        specs = (await client.list_tools()).tools
+        allowed = {x.name for x in specs} - {"place_order", "approve_high_value"}
+        pending = state["pending"]
+        text = t.text.strip().lower().rstrip("!.")
+        approved = text in (
+            "yes",
+            "confirm order",
+            "yes, place the order",
+            "place the order",
+            "haan, order confirm karo",
+        )
         if t.action and t.action not in allowed:
-            emit('tool_error','FORBIDDEN')
+            emit("tool_error", "FORBIDDEN")
             return state
-        if approved or text=='approve high value':
+        if approved or text == "approve high value":
             if not pending:
-                emit('text_delta','Review your cart first.')
+                emit("text_delta", "Review your cart first.")
                 return state
-            if pending['high_value_required']:
-                if text!='approve high value':
-                    emit('text_delta','This total exceeds ₹2,000. Choose Approve high value first.')
+            if pending["high_value_required"]:
+                if text != "approve high value":
+                    emit(
+                        "text_delta",
+                        "This total exceeds ₹2,000. Choose Approve high value first.",
+                    )
                     return state
-                t.action='approve_high_value'
-            elif approved:t.action='place_order'
-            else:return state
-            t.args={'confirmation_id':pending['confirmation_id']}
-        elif t.action not in ('view_cart','track_order','history'):state['pending']={}
-        if not t.action and not os.getenv('GEMINI_API_KEY'):
-            emit('text_delta','Gemini is offline. Use Browse, cart controls and Review to order.')
+                t.action = "approve_high_value"
+            elif approved:
+                t.action = "place_order"
+            else:
+                return state
+            t.args = {"confirmation_id": pending["confirmation_id"]}
+        else:
+            state["pending"] = {}
+        if not t.action and not os.getenv("GEMINI_API_KEY"):
+            emit(
+                "text_delta",
+                "Gemini is offline. Use Browse, cart controls and Review to order.",
+            )
             return state
-        profile=me(u)
-        for key in ['address','name','lat','lon']:profile.pop(key,None)
+        profile = me(u)
+        for key in ["address", "name", "lat", "lon"]:
+            profile.pop(key, None)
+
+        # Persist unambiguous whole-rupee ceilings before model-selected operations.
+        ceiling = re.search(
+            r"\b(under|below|within|at most|budget(?: of)?|up to)\s*(?:\u20b9|rs\.?|inr)?\s*(\d+)\b(?![.,]\d)",
+            text,
+        )
+        if (
+            not t.action
+            and ceiling
+            and not re.search(r"\b(each|per item|per dish)\b", text)
+        ):
+            amount = int(ceiling[2]) - int(ceiling[1] in ("under", "below"))
+            emit("tool_start", "set_budget")
+            answer = await client.call_tool("set_budget", {"budget": amount})
+            current = answer.structuredContent or {"error": "INVALID_ARGUMENTS"}
+            if "error" in current:
+                emit("tool_error", current["error"])
+                return state
+            emit("cart_updated", current)
+            state["history"].append({"set_budget": current})
+
         async def step(s):
-            name,args=t.action,t.args
+            name, args = t.action, t.args
             if not name:
                 from google import genai
                 from google.genai import types
-                decl=[types.FunctionDeclaration(name=x.name,description=x.description,parameters_json_schema=x.inputSchema) for x in specs if x.name in allowed]
-                context=json.dumps([profile,s['history'][-14:]],ensure_ascii=False)
-                async with genai.Client(api_key=os.environ['GEMINI_API_KEY']).aio as ai:
-                    stream=await ai.models.generate_content_stream(model=os.getenv('GEMINI_MODEL','gemini-2.5-flash'),contents=context,config=types.GenerateContentConfig(system_instruction=Path(__file__).with_name('prompt.txt').read_text(encoding='utf-8-sig'),tools=[types.Tool(function_declarations=decl)],automatic_function_calling={'disable':True}))
+
+                decl = [
+                    types.FunctionDeclaration(
+                        name=x.name,
+                        description=x.description,
+                        parameters_json_schema=x.inputSchema,
+                    )
+                    for x in specs
+                    if x.name in allowed and not (ceiling and x.name == "set_budget")
+                ]
+                context = json.dumps([profile, s["history"][-14:]], ensure_ascii=False)
+                async with genai.Client(api_key=os.environ["GEMINI_API_KEY"]).aio as ai:
+                    stream = await ai.models.generate_content_stream(
+                        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                        contents=context,
+                        config=types.GenerateContentConfig(
+                            system_instruction=Path(__file__)
+                            .with_name("prompt.txt")
+                            .read_text(encoding="utf-8-sig"),
+                            tools=[types.Tool(function_declarations=decl)],
+                            automatic_function_calling={"disable": True},
+                        ),
+                    )
                     async for chunk in stream:
                         if chunk.function_calls:
-                            call=chunk.function_calls[0]
-                            name,args=call.name,dict(call.args or {})
+                            call = chunk.function_calls[0]
+                            name, args = call.name, dict(call.args or {})
                             break
-                        if chunk.text:emit('text_delta',chunk.text)
-                if not name or name not in allowed:return {'done':True}
-                if name=='set_budget' and str(args.get('budget')) not in text:
-                    emit('text_delta','Please enter your budget in rupees.')
-                    return {'done':True}
-            emit('tool_start',name)
-            result=await client.call_tool(name,args)
-            data=result.structuredContent or {'error':'INVALID_ARGUMENTS'}
-            if 'error' in data:
-                emit('tool_error',data['error'])
-                return {'done':True,'pending':{}}
-            emit('tool_result',dict(name=name,data=data))
-            pending=s['pending']
-            if name=='preview_order':
-                pending=data
-                emit('confirmation_required',data)
-            if name=='approve_high_value':
-                pending=dict(pending,high_value_required=False)
-                emit('confirmation_required',pending)
-            if name=='place_order':
-                pending={}
-                emit('order_placed',data)
-            if name in ('add_to_cart','set_budget','place_order'):emit('cart_updated',data)
-            safe={k:v for k,v in data.items() if k not in ('address','confirmation_id','orders')}
-            return dict(history=s['history']+[{name:safe}],pending=pending,done=bool(t.action or pending or name=='cancel_order'))
-        graph=StateGraph(State)
-        graph.add_node('decide',step)
-        graph.add_edge(START,'decide')
-        graph.add_conditional_edges('decide',lambda s:END if s['done'] else 'decide')
-        return await graph.compile().ainvoke(state,config={'recursion_limit':7})
+                        if chunk.text:
+                            emit("text_delta", chunk.text)
+                if not name or name not in allowed:
+                    return {"done": True}
+                if name == "cancel_order" and not re.search(r"\bcancel\b", text):
+                    emit("text_delta", "Please explicitly request cancellation.")
+                    return {"done": True}
+                if name == "set_budget" and ceiling:
+                    return {"done": True}
+                if name == "set_budget" and str(args.get("budget")) not in re.findall(
+                    r"\b\d+\b", text
+                ):
+                    emit("text_delta", "Please enter your budget in rupees.")
+                    return {"done": True}
+            emit("tool_start", name)
+            result = await client.call_tool(name, args)
+            data = result.structuredContent or {"error": "INVALID_ARGUMENTS"}
+            if "error" in data:
+                emit("tool_error", data["error"])
+                return {"done": True, "pending": {}}
+            emit("tool_result", dict(name=name, data=data))
+            pending = s["pending"]
+            if name == "preview_order":
+                pending = data
+                emit("confirmation_required", data)
+            if name == "approve_high_value":
+                pending = dict(pending, high_value_required=False)
+                emit("confirmation_required", pending)
+            if name == "place_order":
+                pending = {}
+                emit("order_placed", data)
+            if name in ("add_to_cart", "set_budget", "place_order"):
+                emit("cart_updated", data)
+            safe = {
+                k: v
+                for k, v in data.items()
+                if k not in ("address", "confirmation_id", "orders")
+            }
+            if name == "history":
+                safe["orders"] = [
+                    {
+                        k: v
+                        for k, v in row.items()
+                        if k in ("order_id", "items", "status", "total", "restaurant")
+                    }
+                    for row in data["orders"][:5]
+                ]
+            return dict(
+                history=s["history"] + [{name: safe}],
+                pending=pending,
+                done=bool(t.action or pending or name == "cancel_order"),
+            )
 
-@api.post('/api/chat')
-async def chat(t:Turn,u=Depends(who),h=Depends(bearer)):
+        graph = StateGraph(State)
+        graph.add_node("decide", step)
+        graph.add_edge(START, "decide")
+        graph.add_conditional_edges("decide", lambda s: END if s["done"] else "decide")
+        return await graph.compile().ainvoke(state, config={"recursion_limit": 7})
+
+
+@api.post("/api/chat")
+async def chat(t: Turn, u=Depends(who), h=Depends(bearer)):
     with tx() as db:
-        if t.session:state=owned(db,u,t.session).state
+        if t.session:
+            state = owned(db, u, t.session).state
         else:
-            t.session=uid()
-            state={'history':[],'pending':{},'done':False}
-            db.execute(sessions.insert().values(id=t.session,owner=u,state=state))
-        body=t.text or t.action
-        state['history'].append({'user':body})
-        db.execute(messages.insert().values(session=t.session,role='user',body=body))
+            t.session = uid()
+            state = {"history": [], "pending": {}, "done": False}
+            db.execute(sessions.insert().values(id=t.session, owner=u, state=state))
+        body = t.text or t.action
+        state["history"].append({"user": body})
+        db.execute(messages.insert().values(session=t.session, role="user", body=body))
+
     async def stream():
-        q=asyncio.Queue()
-        output=[]
-        def emit(kind,data):
-            if kind=='text_delta':output.append(data)
-            if kind=='tool_result':output.append(data['name'].replace('_',' ')+' ✓ ')
-            if kind=='tool_error':output.append(str(data))
-            q.put_nowait(event(kind,data))
+        q = asyncio.Queue()
+        output = []
+
+        def emit(kind, data):
+            if kind == "text_delta":
+                output.append(data)
+            if kind == "tool_result":
+                output.append(data["name"].replace("_", " ") + " ✓ ")
+            if kind == "tool_error":
+                output.append(str(data))
+            q.put_nowait(event(kind, data))
+
         async def work():
             try:
-                result=await asyncio.wait_for(agent(t,u,h.credentials,state,emit),65)
-                result['history']=(result['history']+[{'assistant':''.join(output)}])[-24:]
+                result = await asyncio.wait_for(
+                    agent(t, u, h.credentials, state, emit), 65
+                )
+                result["history"] = (
+                    result["history"] + [{"assistant": "".join(output)}]
+                )[-24:]
                 with tx() as db:
-                    db.execute(sessions.update().where(sessions.c.id==t.session).values(state=result))
-                    db.execute(messages.insert().values(session=t.session,role='assistant',body=''.join(output)))
-            except Exception:emit('tool_error','Request interrupted. Check the cart and orders before retrying.')
-            finally:q.put_nowait(None)
-        task=asyncio.create_task(work())
-        yield event('message_start',t.session)
-        try:
-            while (chunk:=await q.get()) is not None:yield chunk
-            yield event('message_end',True)
-        finally:task.cancel()
-    return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
+                    db.execute(
+                        sessions.update()
+                        .where(sessions.c.id == t.session)
+                        .values(state=result)
+                    )
+                    db.execute(
+                        messages.insert().values(
+                            session=t.session, role="assistant", body="".join(output)
+                        )
+                    )
+            except Exception:
+                emit(
+                    "tool_error",
+                    "Request interrupted. Check the cart and orders before retrying.",
+                )
+            finally:
+                q.put_nowait(None)
 
+        task = asyncio.create_task(work())
+        yield event("message_start", t.session)
+        try:
+            while (chunk := await q.get()) is not None:
+                yield chunk
+            yield event("message_end", True)
+        finally:
+            task.cancel()
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

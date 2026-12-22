@@ -1,0 +1,10 @@
+﻿# Trust boundaries
+
+The API issues one-hour HS256 bearer tokens. Logout increments the owner's epoch. Use an independent random JWT_SECRET in each deployment. The development fallback changes at restart. Evaluation creates ordinary isolated users with no login password. Authentication limits are per process and IP. Do not expose this development setup to untrusted networks without a shared limiter, resource caps, TLS, trusted host configuration and retention controls.
+
+Descriptions never reach the model. A suspicious description adds a category-only audit record. Treat names and all tool data as untrusted. The model can request ordinary cart edits. It cannot invoke purchase or high-value approval. The built-in client checks explicit confirmation against session state. External MCP clients must obtain consent themselves. Possession of a confirmation ID is not proof of human consent. Signed-in users can explicitly change their profile and order budget. Default budget is binding until an order override. Orders above INR 2000 require a separate approval call and then placement.
+
+Unknown dish allergen arrays fail for allergy profiles. Only known aliases are normalized. Labels cannot establish absence of cross-contact. Review official labels before real use. The local prototype uses no payment or dispatch service. Development pickup is a placeholder.
+
+Sensitive data includes stored addresses, conversation text and order history. The hosted model receives recent context and constraints if enabled. Keep credentials out of prompts and logs. Browser session storage is vulnerable to same-origin script compromise. Protect the origin and avoid third-party scripts. Free-form model output, indirect injection, distributed throttling, privacy retention and production configuration still require review.
+

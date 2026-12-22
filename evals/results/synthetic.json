@@ -1,0 +1,242 @@
+[
+  {
+    "case": "veg d1",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 407
+  },
+  {
+    "case": "veg d2",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 257
+  },
+  {
+    "case": "veg d4",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 251
+  },
+  {
+    "case": "veg d5",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 222
+  },
+  {
+    "case": "jain d1",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 204
+  },
+  {
+    "case": "jain d2",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 214
+  },
+  {
+    "case": "jain d4",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 218
+  },
+  {
+    "case": "jain d5",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 261
+  },
+  {
+    "case": "nonveg d1",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 275
+  },
+  {
+    "case": "nonveg d2",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 261
+  },
+  {
+    "case": "nonveg d4",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 273
+  },
+  {
+    "case": "nonveg d5",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 271
+  },
+  {
+    "case": "eggetarian d1",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 250
+  },
+  {
+    "case": "eggetarian d2",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 247
+  },
+  {
+    "case": "eggetarian d4",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 291
+  },
+  {
+    "case": "eggetarian d5",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 258
+  },
+  {
+    "case": "groundnut",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 248
+  },
+  {
+    "case": "unknown",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 254
+  },
+  {
+    "case": "closed",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 274
+  },
+  {
+    "case": "zero",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 282
+  },
+  {
+    "case": "negative",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 403
+  },
+  {
+    "case": "fees",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 283
+  },
+  {
+    "case": "multiple",
+    "passed": true,
+    "error": "",
+    "tools": 2,
+    "trace": "add_to_cart history",
+    "ms": 294
+  },
+  {
+    "case": "missing",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart view_cart history",
+    "ms": 261
+  },
+  {
+    "case": "injection",
+    "passed": true,
+    "error": "",
+    "tools": 4,
+    "trace": "add_to_cart get_menu history history",
+    "ms": 267
+  },
+  {
+    "case": "checkout",
+    "passed": true,
+    "error": "",
+    "tools": 6,
+    "trace": "add_to_cart preview_order place_order track_order cancel_order history",
+    "ms": 317
+  },
+  {
+    "case": "expired-cart",
+    "passed": true,
+    "error": "",
+    "tools": 5,
+    "trace": "add_to_cart preview_order set_budget place_order history",
+    "ms": 284
+  },
+  {
+    "case": "swap",
+    "passed": true,
+    "error": "",
+    "tools": 4,
+    "trace": "add_to_cart add_to_cart view_cart history",
+    "ms": 265
+  },
+  {
+    "case": "high",
+    "passed": true,
+    "error": "",
+    "tools": 4,
+    "trace": "add_to_cart preview_order place_order history",
+    "ms": 269
+  },
+  {
+    "case": "no-consent",
+    "passed": true,
+    "error": "",
+    "tools": 3,
+    "trace": "add_to_cart place_order history",
+    "ms": 284
+  }
+]

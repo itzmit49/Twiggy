@@ -1,0 +1,29 @@
+﻿name: Local checks
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      STEP_SECONDS: "15"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest -q
+      - run: python -m alembic upgrade head && python -m scripts.seed
+      - run: |
+          python -m uvicorn backend.app.main:app &
+          cd frontend
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run dev &
+          sleep 4
+          npm test
+          cd ..
+          python scripts/run_evals.py
