@@ -1,31 +1,31 @@
 case,passed,error,tools,trace,ms
-veg d1,True,,2,add_to_cart history,430
-veg d2,True,,2,add_to_cart history,344
+veg d1,True,,2,add_to_cart history,408
+veg d2,True,,2,add_to_cart history,321
 veg d4,True,,3,add_to_cart view_cart history,359
-veg d5,True,,3,add_to_cart view_cart history,369
-jain d1,True,,3,add_to_cart view_cart history,350
-jain d2,True,,2,add_to_cart history,313
-jain d4,True,,3,add_to_cart view_cart history,359
-jain d5,True,,3,add_to_cart view_cart history,385
+veg d5,True,,3,add_to_cart view_cart history,360
+jain d1,True,,3,add_to_cart view_cart history,345
+jain d2,True,,2,add_to_cart history,349
+jain d4,True,,3,add_to_cart view_cart history,417
+jain d5,True,,3,add_to_cart view_cart history,349
 nonveg d1,True,,2,add_to_cart history,319
-nonveg d2,True,,2,add_to_cart history,336
-nonveg d4,True,,2,add_to_cart history,327
-nonveg d5,True,,2,add_to_cart history,318
-eggetarian d1,True,,2,add_to_cart history,312
-eggetarian d2,True,,2,add_to_cart history,330
-eggetarian d4,True,,2,add_to_cart history,322
-eggetarian d5,True,,3,add_to_cart view_cart history,350
-groundnut,True,,3,add_to_cart view_cart history,353
-unknown,True,,3,add_to_cart view_cart history,350
-closed,True,,3,add_to_cart view_cart history,353
-zero,True,,3,add_to_cart view_cart history,355
-negative,True,,3,add_to_cart view_cart history,349
-fees,True,,3,add_to_cart view_cart history,349
-multiple,True,,2,add_to_cart history,329
-missing,True,,3,add_to_cart view_cart history,347
-injection,True,,4,add_to_cart get_menu history history,400
-checkout,True,,6,add_to_cart preview_order place_order track_order cancel_order history,542
-expired-cart,True,,5,add_to_cart preview_order set_budget place_order history,464
-swap,True,,4,add_to_cart add_to_cart view_cart history,430
-high,True,,4,add_to_cart preview_order place_order history,441
-no-consent,True,,3,add_to_cart place_order history,362
+nonveg d2,True,,2,add_to_cart history,320
+nonveg d4,True,,2,add_to_cart history,331
+nonveg d5,True,,2,add_to_cart history,398
+eggetarian d1,True,,2,add_to_cart history,347
+eggetarian d2,True,,2,add_to_cart history,355
+eggetarian d4,True,,2,add_to_cart history,387
+eggetarian d5,True,,3,add_to_cart view_cart history,383
+groundnut,True,,3,add_to_cart view_cart history,365
+unknown,True,,3,add_to_cart view_cart history,345
+closed,True,,3,add_to_cart view_cart history,382
+zero,True,,3,add_to_cart view_cart history,375
+negative,True,,3,add_to_cart view_cart history,343
+fees,True,,3,add_to_cart view_cart history,362
+multiple,True,,2,add_to_cart history,315
+missing,True,,3,add_to_cart view_cart history,350
+injection,True,,4,add_to_cart get_menu history history,437
+checkout,True,,6,add_to_cart preview_order place_order track_order cancel_order history,543
+expired-cart,True,,5,add_to_cart preview_order set_budget place_order history,499
+swap,True,,4,add_to_cart add_to_cart view_cart history,409
+high,True,,4,add_to_cart preview_order place_order history,426
+no-consent,True,,3,add_to_cart place_order history,388

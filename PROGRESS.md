@@ -1,34 +1,16 @@
-﻿# Twiggy Genie progress
+﻿# Twiggy Genie • Phase 2
 
-Local development snapshot, 2026-12-22. Synthetic data only. No public deployment or official result.
+Local verification on 2026-12-22. All data is synthetic. The active application uses persistent SQLite on port 8000 and Vite on port 5173. The separate audit service uses phase2.db on port 8100. A dedicated PostgreSQL 19 test server was provisioned under ignored .local-tools because Docker was offline.
 
-| Area | Verified locally | Remaining |
-|---|---|---|
-| M1 | SQLite persistence, signup/login/logout, fresh JWT profiles, double seeding of 3 restaurants and 10 dishes, fresh Alembic upgrade and schema check | PostgreSQL runtime, official field mapping |
-| M2 and M5 | Cart and fee totals, diet, allergy and availability checks, swap rollback, order ownership, version and price changes, expiry, high value, retry and simultaneous placement | Comprehensive official adversarial tests, free-text constraint coverage |
-| M3 | Official Python SDK discovery and eight required calls over Streamable HTTP, live loopback evaluations | Inspector, public HTTPS, stronger per-tool output schemas |
-| M4 | Authenticated LangGraph direct actions through MCP, stored sessions, explicit review and confirmation, no-key path | GEMINI_API_KEY absent. Native provider selection and live multi-turn reasoning unverified |
-| G1 and G3 | Authenticated SSE chat actions, desktop placement, simulated tracking transition and overdue stage recovery | Robust reconnect under network failures |
-| G2 | Delivered-item frequency with eligibility recheck | Rich cuisine, spice, price and weekend summaries |
-| M6 | 30/30 synthetic MCP cases on loopback. See evals/results/synthetic.md and CSV | Official cases unavailable. No official score, model usage, safety rates or latency estimates for model turns |
-| Delivery | Vite production build and docker compose config --quiet passed. CI definition authored | Docker engine unavailable. No hosted database, public repository, deployed URLs or CI run |
+## Latest evidence
 
-## Latest local checks
-
-- python -m pytest -q passed 12 tests using temporary SQLite.
-- npx playwright test --workers=1 passed 2 Chromium tests in 22.1 seconds. Desktop covered checkout and live acceptance. Mobile covered a ₹140 cart with a ₹130 ceiling.
-- python scripts/run_evals.py passed all 30 synthetic cases. Mean 271.5 ms, P50 266 ms, P95 403 ms, mean 2.90 MCP calls. Plain synthetic tool evaluation without model calls.
-- python -m alembic check detected no pending operations. Fresh development seed succeeded.
-- npm run build passed. docs/review.png was captured from the local UI.
-
-## Defects found during verification
-
-- A checkout passed while a tracking request returned 404. Added the authenticated route and made the browser wait for a real lifecycle change.
-- A backdated test changed the order start without moving the initial status timestamp. Adjusted both to test recovery consistently.
-- A second ASGI startup reused the SDK session manager and failed. Recreate the manager per lifespan. Both chat and protocol tests now run in one suite.
-- Mobile testing failed while looking for Order limit. The cart omitted the form. Added it and verified that a reduced limit blocks review.
+- 29/29 Pytest tests passed on temporary SQLite and 29/29 on a fresh PostgreSQL database. PostgreSQL migrations ran before tests. Foreign keys, rollback, engine reconnect, confirmation reuse, concurrent placement, group ownership and elapsed status recovery were exercised.
+- Vite production build passed. 5/5 Chromium tests passed in 25.4 seconds. Screenshots are in docs. Speech recognition was simulated in the safety test.
+- Official Python SDK tested all eight required tools. Inspector CLI 1.0.9 listed 15 tools and returned a cart. GUI and public URLs are unverified.
+- [Synthetic MCP](evals/results/synthetic.md) passed 30/30. [Live Gemini](evals/results/live.md) passed 11/11 English and 5/5 Hinglish turns. The first failed runs and reasons are retained. No official score is available.
+- Render and Vercel configuration parsed locally. There was no remote deployment. A GitHub creation tool, authenticated gh CLI, deployment account access and official unlock date were unavailable.
 
 ## Resume
 
-Read README.md for commands. Keep local .env and database files untracked. Configure a Gemini key for a real model evaluation, then verify PostgreSQL concurrency and production host controls. Import official data into an isolated database after mapping labels. Keep official reports separate from evals/results/synthetic.*. Bonus voice and group ordering deferred.
+Use the [audit checklist](docs/phase2.md), [demo](docs/demo.md) and [hosting instructions](docs/deployment.md). Verify the official unlock time and repository eligibility, obtain authorized hosting accounts and official files, map and validate the data in a separate database, run official intents separately, then verify public HTTPS endpoints. Test an actual microphone and speakers, Inspector GUI, reconnection and concurrent workers before promising production readiness.
 
