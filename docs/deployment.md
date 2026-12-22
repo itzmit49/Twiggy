@@ -1,4 +1,4 @@
-﻿# Hosting checklist
+# Hosting checklist
 
 These files prepare a synthetic demonstration deployment. No public URL has been verified.
 
@@ -7,4 +7,3 @@ These files prepare a synthetic demonstration deployment. No public URL has been
 3. Import frontend as Vercel project root. Set VITE_API_URL to the Render HTTPS origin without a trailing slash. Browser requests go directly to the API. Do not buffer SSE. Check first-event timing through the public reverse proxy.
 4. Check GET /health and /ready. Issue a token using the README, initialize Inspector over HTTPS, list tools, preview a cart and exercise stale confirmation rejection. Verify cross-user isolation, live SSE and restart persistence before announcing a deployment.
 5. Publish only after verifying the competition unlock date and the account. The local repository has no configured remote. With authenticated GitHub CLI, use gh repo create twiggy-genie --public --source . --remote origin --push from the repository root. Check the new repository's creation timestamp and CI results. Keep official datasets private unless licensed for public distribution.
-

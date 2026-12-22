@@ -1,4 +1,4 @@
-﻿# Competition audit and evidence
+# Competition audit and evidence
 
 These identifiers follow the supplied brief. No official weight table, unlock timestamp, dataset, intents or external score was available. Local passes apply to the named scenarios only.
 
@@ -22,4 +22,3 @@ The original SDK worked over HTTP. The prior generic output schema was insuffici
 The initial desktop displayed tool commands as conversation messages, lacked clear empty states and did not manage mobile drawer focus. The updated browser uses role-aware messages, actual tool activity, original dish illustrations, keyboard focus management, explicit warning states, timestamped order data and shared-order controls. See the desktop, mobile and review screenshots.
 
 The importer now rejects invalid rows by record number and preserves transaction rollback. The official mapping remains provisional. The optimizer chooses an exact serving count in one restaurant and honors delivery cost. When no solution exists it reports an infeasible combination and invites the user to choose a different quantity or budget. It never applies that relaxation on its own.
-
