@@ -1,0 +1,11 @@
+﻿id,restaurant_id,name,diet,price,spice,prep,allergens
+d1,r1,Chilli Paneer Dosa,veg,120,3,12,"[""milk""]"
+d2,r1,Jain Coconut Rice,jain,105,1,10,[]
+d3,r1,Groundnut Chutney,veg,35,2,5,"[""groundnut""]"
+d4,r1,Egg Dosa,eggetarian,145,2,10,"[""egg""]"
+d5,r1,Chicken Pepper Fry,nonveg,220,3,18,[]
+d6,r1,House Thali,veg,195,1,15,null
+d7,r2,Butter Chicken,nonveg,330,2,22,"[""milk""]"
+d8,r2,Jain Dal,jain,180,1,15,[]
+d9,r3,Aloo Chaat,veg,85,2,6,[]
+d10,r1,Paneer Feast,veg,420,1,20,"[""milk""]"

@@ -1,0 +1,2 @@
+﻿Synthetic fixtures only. IDs are stable source keys. Restaurants include decimal coordinates, rating and open flag. Dishes use integer rupees, prep minutes, spice 0–3, explicit diet and JSON allergen arrays (null means unknown). Jain requires the Jain label. Description is untrusted and excluded from responses. Import restaurants before dishes in one transaction.
+Phases and targets: M1 accounts/import, M2 cart and safety M5, M3 MCP/checkout, M4 agent, G1 UI streaming, G3 tracking and G2 memory, M6 tests, deployment. Official weights unavailable.

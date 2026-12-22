@@ -1,0 +1,10 @@
+﻿.venv/
+.env
+*.db*
+*.log
+*.key
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+test-results/
