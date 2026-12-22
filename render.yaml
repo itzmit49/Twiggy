@@ -1,0 +1,22 @@
+﻿services:
+  - type: web
+    name: twiggy-genie
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: python -m alembic upgrade head && python -m scripts.seed && export MCP_URL=http://127.0.0.1:$PORT/mcp && exec python -m uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: TWIGGY_PRODUCTION
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

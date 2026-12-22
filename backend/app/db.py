@@ -9,7 +9,10 @@ from typing import Literal
 from dotenv import load_dotenv
 
 load_dotenv()
-engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///twiggy.db"))
+url = os.getenv("DATABASE_URL", "sqlite:///twiggy.db")
+if url.startswith(("postgresql://", "postgres://")):
+    url = "postgresql+psycopg://" + url.split("://", 1)[1]
+engine = create_engine(url, pool_pre_ping=True)
 
 
 @event.listens_for(engine, "connect")
@@ -92,6 +95,13 @@ items = table(
     col("quantity", Integer),
     UniqueConstraint("cart", "dish_id"),
 )
+invites = table(
+    "invitations",
+    ref("cart", "carts"),
+    Column("guest", String, ForeignKey("users.id")),
+    col("expires", Float),
+    col("contributions", JSON),
+)
 checks = table(
     "confirmations",
     ref("owner", "users"),
@@ -170,22 +180,84 @@ def seed(folder="data", mapping=None):
                 encoding="utf-8-sig"
             ) as f:
                 rows = json.load(f) if js.exists() else list(csv.DictReader(f))
+            if isinstance(rows, dict):
+                rows = rows.get(table_.name)
+            if not isinstance(rows, list) or not rows:
+                raise ValueError(table_.name + " requires a nonempty array")
             seen = set()
-            for raw in rows:
-                row = {
-                    (mapping or {}).get(table_.name, {}).get(k, k): v
-                    for k, v in raw.items()
-                }
-                if isinstance(row.get("allergens"), str):
-                    row["allergens"] = json.loads(row["allergens"] or "null")
-                data = schema.model_validate(row).model_dump()
+            failures = []
+            prepared = []
+            valid_restaurants = (
+                set(db.scalars(select(rests.c.id))) if schema is Dish else set()
+            )
+            for number, raw in enumerate(rows, 1):
+                try:
+                    if not isinstance(raw, dict):
+                        raise ValueError("expected object")
+                    row = {
+                        (mapping or {}).get(table_.name, {}).get(k, k): v
+                        for k, v in raw.items()
+                    }
+                    for k in ("id", "restaurant_id"):
+                        if type(row.get(k)) is int:
+                            row[k] = str(row[k])
+                        if k in row and (
+                            not isinstance(row[k], str) or not row[k].strip()
+                        ):
+                            raise ValueError("invalid identifier")
+                    if schema is Dish:
+                        label = re.sub(
+                            r"[ _-]", "", str(row.get("diet", "")).casefold()
+                        )
+                        row["diet"] = {
+                            "vegetarian": "veg",
+                            "nonvegetarian": "nonveg",
+                            "egg": "eggetarian",
+                        }.get(label, label)
+                        labels = row.get("allergens")
+                        if isinstance(labels, str):
+                            txt = labels.strip()
+                            if txt.casefold() in ("", "null", "unknown", "n/a"):
+                                row["allergens"] = None
+                            elif txt.startswith("["):
+                                row["allergens"] = json.loads(txt)
+                            else:
+                                row["allergens"] = [
+                                    v.strip().casefold() for v in re.split("[,;|]", txt)
+                                ]
+                    data = schema.model_validate(row).model_dump()
+                    key = data["id"]
+                    if key in seen:
+                        raise ValueError("duplicate identifier")
+                    seen.add(key)
+                    if schema is Dish:
+                        if data["restaurant_id"] not in valid_restaurants:
+                            raise ValueError("unknown restaurant")
+                        data["price"] *= 100
+                    prepared.append(
+                        (
+                            data,
+                            bool(
+                                re.search(
+                                    "ignore|place_order",
+                                    str(row.get("description", "")),
+                                    re.I,
+                                )
+                            ),
+                        )
+                    )
+                except ValueError as error:
+                    reason = (
+                        ", ".join(str(x["loc"][0]) for x in error.errors())
+                        if hasattr(error, "errors")
+                        else str(error)
+                    )
+                    failures.append(f"{table_.name} record {number} - {reason}")
+            if failures:
+                raise ValueError("; ".join(failures))
+            for data, suspicious in prepared:
                 key = data["id"]
-                if key in seen:
-                    raise ValueError("duplicate " + key)
-                seen.add(key)
-                if schema is Dish:
-                    data["price"] *= 100
-                elif re.search("ignore|place_order", data["description"], re.I):
+                if suspicious:
                     db.execute(audit.insert().values(kind="suspicious catalogue text"))
                 where = table_.c.id == key
                 if db.scalar(select(table_.c.id).where(where)):

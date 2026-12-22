@@ -47,3 +47,72 @@ test("meal planner and mobile drawer keyboard access", async ({ page }) => {
   await expect(page.getByLabel("Order limit")).toBeHidden();
   await page.screenshot({ path: "../docs/mobile.png", animations: "disabled" });
 });
+
+test("two accounts share a cart without checkout access", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("http://localhost:5173");
+  await page.getByText("Explore as guest").click();
+  await page.getByText("Group order", { exact: true }).click();
+  await page.getByText("Invite guest").click();
+  const url = await page.getByLabel("Guest link").inputValue();
+  const guest = await browser.newPage();
+  try {
+    await guest.goto(url);
+    await guest.getByText("Explore as guest").click();
+    await guest.getByText("Share Jain Coconut Rice").click();
+    await expect(guest.getByText(/Added to shared cart/)).toBeVisible();
+    await expect(
+      guest.getByRole("button", { name: "Review order" }),
+    ).toBeDisabled();
+    await page.getByText("Refresh group cart").click();
+    await expect(
+      page.getByText("Total " + String.fromCharCode(8377) + "125", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.getByText("End group and remove contributions").click();
+    await expect(
+      page.getByText("Total " + String.fromCharCode(8377) + "0", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+});
+
+test("dictated confirmation stays editable and cannot purchase", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: class {
+        onresult: any;
+        onend: any;
+        start() {
+          this.onresult({
+            results: [[{ transcript: "Yes, place the order." }]],
+          });
+          this.onend();
+        }
+        abort() {}
+      },
+    });
+  });
+  await page.goto("http://localhost:5173");
+  await page.getByText("Explore as guest").click();
+  await page.getByRole("button", { name: /Add .*120/ }).click();
+  await page.getByRole("button", { name: "Review order" }).click();
+  await expect(page.getByText("Confirm order", { exact: true })).toBeVisible();
+  await page.getByLabel("Dictate", { exact: true }).click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue(
+    "Yes, place the order.",
+  );
+  await page.getByLabel("Send", { exact: true }).click();
+  await expect(page.getByText(/Use the review controls/)).toBeVisible();
+  await expect(page.getByText("Confirm order", { exact: true })).toBeVisible();
+  await page.getByText("Edit cart").click();
+  await expect(page.getByText("Confirm order", { exact: true })).toHaveCount(0);
+});

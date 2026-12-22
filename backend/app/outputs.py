@@ -29,6 +29,7 @@ class DishLine(BaseModel):
 
 
 class MenuResult(Result):
+    meal: str | None = None
     dishes: list[DishLine] | None = None
     fee: int | None = None
 
@@ -86,6 +87,7 @@ class Approved(Result):
 
 
 outputs = dict(
+    meal=MenuResult,
     search_restaurants=MenuResult,
     get_menu=MenuResult,
     usual=MenuResult,

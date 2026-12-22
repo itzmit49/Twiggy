@@ -115,6 +115,7 @@ async def agent(t, u, raw, state, emit):
         for key in ["address", "name", "lat", "lon"]:
             profile.pop(key, None)
 
+        text = re.sub(r"\b(\d+)\s*(?:ke|k)\s*andar\b", r"under \1", text)
         # Persist unambiguous whole-rupee ceilings before model-selected operations.
         ceiling = re.search(
             r"\b(under|below|within|at most|budget(?: of)?|up to)\s*(?:\u20b9|rs\.?|inr)?\s*(\d+)\b(?![.,]\d)(?!\s*(?:minutes?|mins?|hours?|km)\b)",
@@ -171,7 +172,17 @@ async def agent(t, u, raw, state, emit):
                     },
                     ensure_ascii=False,
                 )
-                async with genai.Client(api_key=os.environ["GEMINI_API_KEY"]).aio as ai:
+                async with genai.Client(
+                    api_key=os.environ["GEMINI_API_KEY"],
+                    http_options=types.HttpOptions(
+                        retry_options=types.HttpRetryOptions(
+                            attempts=3,
+                            initial_delay=1,
+                            max_delay=4,
+                            http_status_codes=[429, 500, 502, 503, 504],
+                        )
+                    ),
+                ).aio as ai:
                     stream = await ai.models.generate_content_stream(
                         model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
                         contents=context,
@@ -259,6 +270,19 @@ async def agent(t, u, raw, state, emit):
                 for k, v in data.items()
                 if k not in ("address", "confirmation_id", "orders")
             }
+            if name in ("add_to_cart", "set_budget", "place_order"):
+                # Checkpoint a successful write before requesting any further model output.
+                checkpoint = {
+                    **s,
+                    "history": (s["history"] + [{name: safe}])[-24:],
+                    "pending": {},
+                }
+                with tx() as db:
+                    db.execute(
+                        sessions.update()
+                        .where(sessions.c.id == t.session, sessions.c.owner == u)
+                        .values(state=checkpoint)
+                    )
             if name == "history":
                 safe["orders"] = [
                     {
@@ -271,7 +295,15 @@ async def agent(t, u, raw, state, emit):
             return dict(
                 history=s["history"] + [{name: safe}],
                 pending=pending,
-                done=bool(t.action or pending or name == "cancel_order"),
+                done=bool(
+                    t.action
+                    or pending
+                    or name == "cancel_order"
+                    or (
+                        name == "add_to_cart"
+                        and not re.search(r"\b(and|aur|then|also|checkout)\b", text)
+                    )
+                ),
             )
 
         graph = StateGraph(State)
@@ -333,7 +365,18 @@ async def chat(t: Turn, u=Depends(who), h=Depends(bearer)):
                         )
                     )
             except Exception as error:
-                if "429" in str(error) or "RESOURCE_EXHAUSTED" in str(error):
+
+                def causes(exc):
+                    return [exc] + [
+                        cause
+                        for nested in getattr(exc, "exceptions", [])
+                        for cause in causes(nested)
+                    ]
+
+                if any(
+                    "429" in str(item) or "RESOURCE_EXHAUSTED" in str(item)
+                    for item in causes(error)
+                ):
                     emit(
                         "tool_error",
                         "Gemini rate limit reached. Try again later or use the cart controls.",

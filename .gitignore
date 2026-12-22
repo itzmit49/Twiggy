@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 .env
 *.db*
 *.log
@@ -11,3 +11,5 @@ test-results/
 
 .local-tools/
 
+data/official/
+evals/official/

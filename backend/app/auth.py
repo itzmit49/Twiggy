@@ -9,6 +9,10 @@ api = FastAPI()
 from dotenv import load_dotenv
 
 load_dotenv()
+if os.getenv("TWIGGY_PRODUCTION") == "1" and (
+    len(os.getenv("JWT_SECRET", "")) < 32 or engine.dialect.name != "postgresql"
+):
+    raise RuntimeError("Production requires a persistent secret and PostgreSQL")
 secret = os.getenv("JWT_SECRET") or secrets.token_hex(32)
 hasher = PasswordHasher()
 bearer = HTTPBearer(auto_error=False)
@@ -40,6 +44,8 @@ class Signup(Credentials):
 def limit(req: Request):
     key = (req.client.host, req.url.path, int(time.time() / 60))
     with lock:
+        if rates and next(iter(rates))[2] != key[2]:
+            rates.clear()
         rates[key] = rates.get(key, 0) + 1
         if rates[key] > (300 if key[1].endswith("/token") else 20):
             raise HTTPException(429)

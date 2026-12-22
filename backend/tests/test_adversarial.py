@@ -161,3 +161,38 @@ def test_untrusted_catalogue(tmp_path):
         with tx() as db:
             db.execute(dishes.delete().where(dishes.c.id == "onion"))
             db.execute(rests.delete().where(rests.c.id == "fixture"))
+
+
+def test_import_rollback(tmp_path):
+    restaurant = dict(
+        id=99,
+        name="Test",
+        city="Bangalore",
+        cuisine="Test",
+        lat=12,
+        lon=77,
+        rating=4,
+        open=True,
+    )
+    dish = dict(
+        id=100,
+        name="Rice",
+        restaurant_id=99,
+        price=70,
+        spice=0,
+        prep=5,
+        diet="Vegetarian",
+        allergens="groundnuts; milk",
+    )
+    (tmp_path / "restaurants.json").write_text(
+        json.dumps({"restaurants": [restaurant]})
+    )
+    (tmp_path / "dishes.json").write_text(
+        json.dumps(
+            [dish, dict(dish, id=101, diet="maybe"), dict(dish, id=102, price=-1)]
+        )
+    )
+    with pytest.raises(ValueError, match="record 2.*record 3"):
+        seed(tmp_path)
+    with tx() as db:
+        assert db.scalar(select(rests.c.id).where(rests.c.id == "99")) is None

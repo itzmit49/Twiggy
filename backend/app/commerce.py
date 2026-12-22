@@ -222,6 +222,26 @@ def execute(db, u, op, **a):
             )
         ]
         return {"dishes": sorted(related, key=lambda x: -score(x, m))}
+    if op == "meal":
+        from datetime import timedelta
+
+        hour = now().astimezone(timezone(timedelta(hours=5, minutes=30))).hour
+        meal, terms = (
+            ("Breakfast", "dosa|idli|poha|upma")
+            if 5 <= hour < 11
+            else ("Lunch", "thali|rice|dal")
+            if 11 <= hour < 16
+            else ("Evening snack", "chaat|dosa|samosa")
+            if 16 <= hour < 19
+            else ("Dinner", "dal|paneer|rice|chicken")
+        )
+        options = execute(db, u, "search_restaurants", **a)["dishes"]
+        return {
+            "meal": meal,
+            "dishes": sorted(
+                options, key=lambda x: not bool(re.search(terms, x["name"], re.I))
+            )[:4],
+        }
     if op in ("search_restaurants", "get_menu"):
         out = []
         for d in ds.values():
@@ -302,6 +322,27 @@ def execute(db, u, op, **a):
                     del lines[old]
                 lines[k] = q + (0 if action == "set" else lines.get(k, 0))
                 require(lines[k] <= 99, "INVALID_QUANTITY")
+    active = db.execute(select(invites).where(invites.c.cart == cart.id)).all()
+    members = []
+    reserved = {}
+    for inv in active:
+        if not inv.guest or not inv.contributions:
+            continue
+        guest = db.scalar(
+            select(profiles.c.data)
+            .where(profiles.c.owner == inv.guest)
+            .with_for_update(read=True)
+        )
+        if sum(ds[k].price * q for k, q in inv.contributions.items()) > guest[
+            "budget"
+        ] * 100 and op not in ("view_cart", "set_budget"):
+            raise Fault("BUDGET_EXCEEDED")
+        members.append(guest)
+        for k, q in inv.contributions.items():
+            reserved[k] = reserved.get(k, 0) + q
+    require(
+        all(lines.get(k, 0) >= q for k, q in reserved.items()), "GROUP_ITEM_RESERVED"
+    )
     problems = []
     rows = []
     for k, q in sorted(lines.items()):
@@ -309,6 +350,8 @@ def execute(db, u, op, **a):
         r = rs[d.restaurant_id]
         if err := safety(d, r, p):
             problems.append(err)
+        if any(safety(d, r, member) for member in members):
+            problems.append("GROUP_SAFETY_CONFLICT")
         rows.append(dict(**public(d, r, p), quantity=q))
     require(len({x["restaurant_id"] for x in rows}) <= 1, "SINGLE_RESTAURANT")
     subtotal = sum(x["price"] * 100 * x["quantity"] for x in rows)
@@ -398,6 +441,7 @@ def execute(db, u, op, **a):
         .where(checks.c.id == key)
         .values(state="used", retry=a.get("idempotency_key"))
     )
+    db.execute(invites.delete().where(invites.c.cart == cart.id))
     db.execute(items.delete().where(where))
     db.execute(
         carts.update()

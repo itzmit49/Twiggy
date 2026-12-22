@@ -1,0 +1,11 @@
+﻿.git
+.env
+.local-tools
+.venv
+*.db*
+*.log
+*.key
+frontend
+evals
+**/__pycache__
+data/official

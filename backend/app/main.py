@@ -8,9 +8,26 @@ from .commerce import run
 from .outputs import outputs
 
 
+from mcp.server.transport_security import TransportSecuritySettings
+
+
 def make_server():
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    public = os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("MCP_PUBLIC_HOST")
+    if public:
+        hosts.extend([public, public + ":443"])
+    settings = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=[
+            "http://localhost:*",
+            "http://127.0.0.1:*",
+            os.getenv("WEB_ORIGIN", "http://localhost:5173"),
+        ],
+    )
     return FastMCP(
         "Twiggy Genie",
+        transport_security=settings,
         stateless_http=True,
         json_response=True,
         streamable_http_path="/mcp",
@@ -125,6 +142,7 @@ class Optimize(Search):
 
 
 tools = dict(
+    meal=Search,
     optimize_cart=Optimize,
     similar=Search,
     search_restaurants=Search,
@@ -184,7 +202,9 @@ def health():
 @api.get("/ready")
 def ready():
     with engine.connect() as db:
-        return {"ready": bool(db.scalar(select(dishes.c.id).limit(1)))}
+        if not db.scalar(select(dishes.c.id).limit(1)):
+            raise HTTPException(503, "EMPTY_CATALOGUE")
+        return {"ready": True}
 
 
 @api.get("/api/restaurants/{restaurant_id}")
@@ -252,3 +272,6 @@ def save_memory(body: Favorites, u=Depends(who)):
             prefs.insert().values(owner=u, data={**data, "explicit": body.model_dump()})
         )
     return run(u, "preferences")
+
+
+from . import groups

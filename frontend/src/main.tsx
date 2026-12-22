@@ -69,6 +69,22 @@ function App() {
   useEffect(() => {
     if (review) document.querySelector<HTMLElement>(".review")?.focus();
   }, [review]);
+  const [invite, setInvite] = useState("");
+  const [guestCode, setGuestCode] = useState(
+    () => new URLSearchParams(location.hash.slice(1)).get("join") || "",
+  );
+  async function contribute(id: string) {
+    const result = await get("groups/contribute", {
+      invitation: guestCode,
+      dish_id: id,
+      quantity: 1,
+    });
+    S(
+      result.error
+        ? "Contribution declined. " + result.error.replaceAll("_", " ")
+        : "Added to shared cart. Your subtotal is INR " + result.subtotal,
+    );
+  }
   async function request(
     path: string,
     data?: any,
@@ -124,7 +140,11 @@ function App() {
     return () => window.removeEventListener("focus", sync);
   }, [token]);
   async function refresh() {
-    C(await get("view_cart", {}));
+    const next = await get("view_cart", {});
+    C((current) => (current.version > next.version ? current : next));
+    R((current) =>
+      current && current.version < next.version ? null : current,
+    );
     H(await get("sessions"));
   }
   useEffect(() => {
@@ -217,12 +237,16 @@ function App() {
             const d = v.data;
             if (v.name === "optimize_cart") V(d);
             if (v.name === "history" && !d.orders.length) S("No orders yet.");
+            if (d.meal) S(d.meal + " ideas for Bangalore");
             if (d.dishes) {
               F(d.dishes);
               if (!d.dishes.length) S("No matches within your limits.");
             }
             if (d.orders) O(d.orders);
-            if (d.order_id) O([d]);
+            if (d.order_id) {
+              O([d]);
+              setInvite("");
+            }
             if (d.cart_id && !d.order_id) C(d);
           }
           if (k === "cart_updated") {
@@ -341,7 +365,16 @@ function App() {
           {profile}
           <button
             onClick={async () => {
-              P(await get("me", p, "PUT"));
+              P(
+                await get(
+                  "me",
+                  {
+                    ...p,
+                    allergens: p.allergens.map((x) => x.trim()).filter(Boolean),
+                  },
+                  "PUT",
+                ),
+              );
               R(null);
               refresh();
               send("search_restaurants");
@@ -488,6 +521,7 @@ function App() {
             <button onClick={() => send("optimize_cart", { quantity: 2 })}>
               Plan for two
             </button>
+            <button onClick={() => send("meal")}>Ideas for now</button>
           </div>
           <form
             onSubmit={(e) => {
@@ -605,6 +639,20 @@ function App() {
               Choose replacement · Cancel swap
             </button>
           )}
+          {guestCode && (
+            <article>
+              Shared order. Each contribution adds one portion. Your host checks
+              out. Cross-contact is possible.
+              <button
+                onClick={() => {
+                  setGuestCode("");
+                  window.history.replaceState(null, "", location.pathname);
+                }}
+              >
+                Leave invite
+              </button>
+            </article>
+          )}
           <section>
             {food.map((x) => (
               <motion.article
@@ -640,6 +688,11 @@ function App() {
                 >
                   {swap ? "Replace" : "Add"} · ₹{x.price}
                 </button>
+                {guestCode && (
+                  <button disabled={busy} onClick={() => contribute(x.dish_id)}>
+                    Share {x.name}
+                  </button>
+                )}
               </motion.article>
             ))}
           </section>
@@ -683,6 +736,40 @@ function App() {
           Close
         </button>
         <h2>Your cart</h2>
+        <details>
+          <summary>Group order</summary>
+          <p>
+            One link per guest, valid for 15 minutes. Only you can check out.
+            Shared food can involve cross-contact.
+          </p>
+          <button
+            onClick={async () => {
+              const x = await get("groups/invite", {});
+              setInvite(location.origin + "/#join=" + x.invitation);
+            }}
+          >
+            Invite guest
+          </button>
+          {invite && (
+            <input
+              aria-label="Guest link"
+              readOnly
+              value={invite}
+              onFocus={(e) => e.target.select()}
+            />
+          )}
+          <button onClick={() => refresh()}>Refresh group cart</button>
+          <button
+            onClick={async () => {
+              await get("groups", undefined, "DELETE");
+              setInvite("");
+              R(null);
+              refresh();
+            }}
+          >
+            End group and remove contributions
+          </button>
+        </details>
         {!cart.items.length && (
           <p>Choose a dish to start. Delivery is INR 20 per order.</p>
         )}
