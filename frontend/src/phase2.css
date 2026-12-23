@@ -1,4 +1,4 @@
-﻿button:focus-visible,
+button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 select:focus-visible {
@@ -181,5 +181,58 @@ progress::-webkit-progress-value {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+.shell header.mobile button {
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.shell main,
+.shell aside,
+.shell form input,
+.content,
+.composer {
+  min-width: 0;
+}
+.shell article,
+.shell aside,
+.bubble,
+.shell [role="status"] {
+  overflow-wrap: anywhere;
+}
+.composer {
+  flex-wrap: wrap;
+}
+.composer input {
+  flex: 1 1 120px;
+}
+.composer [role="alert"] {
+  flex: 1 0 100%;
+  color: #902408;
+}
+.composer button {
+  padding: 10px;
+}
+.composer button[aria-pressed="true"] {
+  background: #9b3013;
+  color: white;
+}
+@media (max-width: 480px) {
+  .composer {
+    gap: 5px;
+  }
+  .composer input {
+    flex-basis: 94px;
+  }
+  .composer button {
+    padding: 9px;
+  }
+  .shell header.mobile button {
+    display: flex;
+  }
+  .shell aside.open {
+    max-width: 100vw;
   }
 }

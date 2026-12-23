@@ -13,7 +13,7 @@ const initial = {
   allergens: ["peanuts"],
   budget: 500,
   city: "Bangalore",
-  address: "Development pickup",
+  address: "Bangalore pickup",
   name: "Guest",
 };
 function App() {
@@ -36,7 +36,7 @@ function App() {
     [password, A] = useState(""),
     [query, Q] = useState("");
   const [memory, M] = useState<any>(),
-    [activity, J] = useState(""),
+    [activity, J] = useState<string[]>([]),
     [plan, V] = useState<any>();
   useEffect(() => {
     if (!panel) return;
@@ -170,11 +170,15 @@ function App() {
             O((old) => old.map((x) => (x.order_id === v.order_id ? v : x))),
           ),
         )
-        .catch(() => {});
+        .catch(() => {
+          if (!abort.signal.aborted)
+            S("Tracking paused. Open My orders to refresh.");
+        });
     }
     return () => abort.abort();
   }, [orders.map((o) => o.order_id).join(), token]);
   async function read(r: Response, handle: (k: string, d: any) => void) {
+    if (!r.ok || !r.body) throw Error("Could not open the live stream.");
     const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
     let buf = "";
     while (true) {
@@ -189,10 +193,15 @@ function App() {
       }
     }
   }
-  async function send(action = "", args: any = {}, message = "") {
+  async function send(
+    action = "",
+    args: any = {},
+    message = "",
+    fromVoice = false,
+  ) {
     if (busy) return;
     B(true);
-    J("");
+    J([]);
     V(null);
     S("");
     R(null);
@@ -204,10 +213,16 @@ function App() {
     L(before);
     try {
       await read(
-        await request("chat", { session: sid, text: message, action, args }),
+        await request("chat", {
+          session: sid,
+          text: message,
+          action,
+          args,
+          dictated: fromVoice,
+        }),
         (k, v) => {
           if (k === "message_start") I(v);
-          if (k === "tool_start") J(v.replaceAll("_", " "));
+          if (k === "tool_start") J((old) => [...old, v.replaceAll("_", " ")]);
           if (k === "tool_start") S(v.replaceAll("_", " ") + "…");
           if (k === "tool_error") {
             S(
@@ -247,11 +262,25 @@ function App() {
               O([d]);
               setInvite("");
             }
-            if (d.cart_id && !d.order_id) C(d);
+            if (d.cart_id && !d.order_id)
+              C((old) => (old.version > d.version ? old : d));
           }
           if (k === "cart_updated") {
             W("");
-            refresh();
+            if (v.cart_id && !v.order_id)
+              C((old) => (old.version > v.version ? old : v));
+            else if (v.order_id)
+              C({
+                items: [],
+                total: 0,
+                fees: 0,
+                subtotal: 0,
+                eta: 0,
+                budget: p.budget,
+                version: v.version + 1,
+                safe: true,
+                within_budget: true,
+              });
           }
         },
       );
@@ -334,6 +363,8 @@ function App() {
             onChange={(e) => E(e.target.value)}
           />
           <input
+            aria-label="Password"
+            autoComplete="current-password"
             type="password"
             placeholder="Password"
             onChange={(e) => A(e.target.value)}
@@ -530,6 +561,7 @@ function App() {
             }}
           >
             <input
+              aria-label="Search menu"
               placeholder="Find a dish or restaurant"
               value={query}
               onChange={(e) => Q(e.target.value)}
@@ -544,12 +576,14 @@ function App() {
               {x.body}
             </p>
           ))}
-          {activity && (
+          {activity.length > 0 && (
             <small>
-              {busy ? "Running" : "Last tool"} - {activity}
+              {busy ? "Working" : "Tools used"} · {activity.join(" → ")}
             </small>
           )}
-          <p role="status">{status}</p>
+          <p role="status" aria-live="polite" aria-atomic="true">
+            {status}
+          </p>
           {plan && (
             <p>
               {plan.restaurant} ?{" "}
@@ -703,12 +737,12 @@ function App() {
             e.preventDefault();
             if (
               dictated &&
-              /^(yes|haan|confirm|place|approve)/i.test(text.trim())
+              /^(yes|haan|confirm|place|approve|ऑर्डर|हाँ)/i.test(text.trim())
             ) {
               S("Use the review controls to confirm a purchase.");
               return;
             }
-            if (text.trim()) send("", {}, text);
+            if (text.trim()) send("", {}, text, dictated);
           }}
         >
           <Voice

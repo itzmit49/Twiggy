@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Square } from "lucide-react";
 
 export function Voice({
@@ -26,18 +26,30 @@ export function Voice({
       rec.current?.stop();
       return;
     }
-    const r = (rec.current = new Recognition());
-    r.lang = "en-IN";
-    r.interimResults = true;
-    r.onresult = (e: any) =>
-      onTranscript(
-        Array.from(e.results, (x: any) => x[0].transcript).join(" "),
-      );
-    r.onend = () => setActive(false);
-    r.onerror = () => setError("Dictation unavailable. Please type.");
-    setError("");
-    setActive(true);
-    r.start();
+    try {
+      const r = (rec.current = new Recognition());
+      r.lang = "en-IN";
+      r.interimResults = true;
+      r.onresult = (e: any) =>
+        onTranscript(
+          Array.from(e.results, (x: any) => x[0].transcript).join(" "),
+        );
+      r.onend = () => setActive(false);
+      r.onerror = (event: any) => {
+        setActive(false);
+        setError(
+          event.error === "not-allowed"
+            ? "Microphone permission denied. You can type instead."
+            : "Dictation unavailable. Please type.",
+        );
+      };
+      setError("");
+      setActive(true);
+      r.start();
+    } catch {
+      setActive(false);
+      setError("Dictation unavailable. Please type.");
+    }
   }
   return (
     <>
@@ -52,7 +64,7 @@ export function Voice({
           {active ? <Square size={17} /> : <Mic size={17} />}
         </button>
       )}
-      {error && <small role="status">{error}</small>}
+      {error && <small role="alert">{error}</small>}
       {answer && window.speechSynthesis && (
         <>
           <button
