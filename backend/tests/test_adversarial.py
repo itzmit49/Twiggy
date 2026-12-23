@@ -196,3 +196,44 @@ def test_import_rollback(tmp_path):
         seed(tmp_path)
     with tx() as db:
         assert db.scalar(select(rests.c.id).where(rests.c.id == "99")) is None
+
+
+def test_jain_verified_import(tmp_path):
+    restaurant = dict(
+        id=99,
+        name="Test",
+        city="Bangalore",
+        cuisine="Test",
+        lat=12,
+        lon=77,
+        rating=4,
+        open=True,
+    )
+    dish = dict(
+        id=100,
+        name="Rice",
+        restaurant_id=99,
+        price=70,
+        spice=0,
+        prep=5,
+        diet="Vegetarian",
+        allergens=[],
+        jain_friendly=True,
+    )
+    (tmp_path / "restaurants.json").write_text(json.dumps([restaurant]))
+    (tmp_path / "dishes.json").write_text(json.dumps([dish]))
+    try:
+        seed(tmp_path)
+        assert (
+            run(fresh(diet="jain"), "get_menu", restaurant_id="99")["dishes"][0][
+                "dish_id"
+            ]
+            == "100"
+        )
+        (tmp_path / "dishes.json").write_text(json.dumps([dict(dish, diet="nonveg")]))
+        with pytest.raises(ValueError, match="inconsistent Jain"):
+            seed(tmp_path)
+    finally:
+        with tx() as db:
+            db.execute(dishes.delete().where(dishes.c.id == "100"))
+            db.execute(rests.delete().where(rests.c.id == "99"))

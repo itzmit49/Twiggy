@@ -243,6 +243,8 @@ def execute(db, u, op, **a):
             )[:4],
         }
     if op in ("search_restaurants", "get_menu"):
+        if op == "get_menu":
+            require(a.get("restaurant_id") in rs, "NOT_FOUND")
         out = []
         for d in ds.values():
             r = rs[d.restaurant_id]

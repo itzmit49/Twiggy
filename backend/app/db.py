@@ -153,8 +153,8 @@ class Restaurant(BaseModel):
     name: str
     city: str
     cuisine: str
-    lat: float
-    lon: float
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
     rating: float = Field(ge=0, le=5)
     open: bool
     description: str = ""
@@ -214,6 +214,15 @@ def seed(folder="data", mapping=None):
                             "nonvegetarian": "nonveg",
                             "egg": "eggetarian",
                         }.get(label, label)
+                        flag = row.get("jain_friendly", row.get("is_jain"))
+                        if flag not in (None, ""):
+                            verified = TypeAdapter(bool).validate_python(flag)
+                            if verified:
+                                if row["diet"] not in ("veg", "jain"):
+                                    raise ValueError("inconsistent Jain diet")
+                                row["diet"] = "jain"
+                            elif row["diet"] == "jain":
+                                raise ValueError("inconsistent Jain flag")
                         labels = row.get("allergens")
                         if isinstance(labels, str):
                             txt = labels.strip()

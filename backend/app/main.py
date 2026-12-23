@@ -11,6 +11,26 @@ from .outputs import outputs
 from mcp.server.transport_security import TransportSecuritySettings
 
 
+class ContractServer(FastMCP):
+    async def list_tools(self):
+        specs = await super().list_tools()
+        for spec in specs:
+            spec.inputSchema["additionalProperties"] = False
+        return specs
+
+    async def call_tool(self, name, arguments):
+        from pydantic import ValidationError
+        from mcp.server.fastmcp.exceptions import ToolError
+
+        if name not in tools:
+            raise ToolError("UNKNOWN_TOOL")
+        try:
+            tools[name].model_validate(arguments or {})
+        except ValidationError:
+            raise ToolError("INVALID_ARGUMENTS") from None
+        return await super().call_tool(name, arguments)
+
+
 def make_server():
     hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
     public = os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("MCP_PUBLIC_HOST")
@@ -25,7 +45,7 @@ def make_server():
             os.getenv("WEB_ORIGIN", "http://localhost:5173"),
         ],
     )
-    return FastMCP(
+    return ContractServer(
         "Twiggy Genie",
         transport_security=settings,
         stateless_http=True,
@@ -180,7 +200,7 @@ def register(name, model):
                 "search_restaurants": "Search eligible dishes. query is literal name substring only. spice is minimum heat 0-3. max_eta in minutes. budget includes delivery.",
                 "add_to_cart": "Change cart. add increments, set assigns quantity, swap replaces replace_id with dish_id, remove deletes dish_id, clear empties cart.",
             }.get(name, name.replace("_", " "))
-            + ". Prices in INR. ETA in minutes. Swap replaces replace_id with dish_id.",
+            + ". Prices in INR. ETA in minutes.",
         )
     )
 

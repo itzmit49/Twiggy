@@ -3,6 +3,7 @@ from typing import TypedDict
 from pathlib import Path
 import httpx
 from mcp import ClientSession
+from jsonschema import Draft202012Validator
 from mcp.client.streamable_http import streamable_http_client
 from langgraph.graph import StateGraph, START, END
 from fastapi.responses import StreamingResponse
@@ -14,6 +15,7 @@ class Turn(BaseModel):
     text: str = Field(default="", max_length=2000)
     action: str = ""
     args: dict = {}
+    dictated: bool = False
 
 
 class State(TypedDict):
@@ -77,7 +79,7 @@ async def agent(t, u, raw, state, emit):
         pending = state["pending"]
         text = t.text.strip().lower().rstrip("!.")
         approved = text in (
-            "yes",
+            "ऑर्डर पक्का करो",
             "confirm order",
             "yes, place the order",
             "place the order",
@@ -85,6 +87,32 @@ async def agent(t, u, raw, state, emit):
         )
         if t.action and t.action not in allowed:
             emit("tool_error", "FORBIDDEN")
+            return state
+        if text in {
+            "yes",
+            "yeah",
+            "yep",
+            "ok",
+            "okay",
+            "haan",
+            "ha",
+            "हाँ",
+            "हां",
+            "sure",
+        }:
+            if pending:
+                emit("confirmation_required", pending)
+            emit(
+                "text_delta",
+                "Choose Confirm order to buy the reviewed items."
+                if pending
+                else "Review your cart first.",
+            )
+            return state
+        if t.dictated and (approved or text == "approve high value"):
+            if pending:
+                emit("confirmation_required", pending)
+            emit("text_delta", "Use the review controls to confirm a purchase.")
             return state
         if approved or text == "approve high value":
             if not pending:
@@ -137,6 +165,8 @@ async def agent(t, u, raw, state, emit):
             state["history"].append({"set_budget": current})
 
         seen = set()
+        corrections = 0
+        validators = {x.name: Draft202012Validator(x.inputSchema) for x in specs}
         clarify = bool(
             len(state["history"]) == 1
             and re.fullmatch(
@@ -146,6 +176,7 @@ async def agent(t, u, raw, state, emit):
         )
 
         async def step(s):
+            nonlocal corrections
             name, args = t.action, t.args
             if not name:
                 from google import genai
@@ -158,12 +189,34 @@ async def agent(t, u, raw, state, emit):
                         parameters_json_schema=x.inputSchema,
                     )
                     for x in specs
-                    if x.name in allowed and not (ceiling and x.name == "set_budget")
+                    if x.name in allowed and x.name != "set_budget"
                 ]
+                # Limit historical inputs, keeping IDs, quantities and current constraints.
+                recent = []
+                for entry in s["history"][-10:]:
+                    item = {}
+                    for label, value in entry.items():
+                        if isinstance(value, dict):
+                            value = {
+                                k: v
+                                for k, v in value.items()
+                                if k
+                                not in (
+                                    "timeline",
+                                    "cart_id",
+                                    "version",
+                                    "safe",
+                                    "within_budget",
+                                )
+                            }
+                            if "dishes" in value:
+                                value["dishes"] = value["dishes"][:8]
+                        item[label] = value
+                    recent.append(item)
                 context = json.dumps(
                     {
                         "profile": profile,
-                        "recent_turns": s["history"][-14:],
+                        "recent_turns": recent,
                         "current_request": t.text,
                         "instruction": "Ask exactly one question to identify the dish. No item has been selected."
                         if clarify
@@ -198,6 +251,7 @@ async def agent(t, u, raw, state, emit):
                         ),
                     )
                     m = None
+                    wording = []
                     async for chunk in stream:
                         if chunk.usage_metadata:
                             m = chunk.usage_metadata
@@ -205,7 +259,7 @@ async def agent(t, u, raw, state, emit):
                             call = chunk.function_calls[0]
                             name, args = call.name, dict(call.args or {})
                         elif chunk.text and not name:
-                            emit("text_delta", chunk.text)
+                            wording.append(chunk.text)
                 if m:
                     emit(
                         "usage",
@@ -216,16 +270,52 @@ async def agent(t, u, raw, state, emit):
                         ),
                     )
                 if not name or name not in allowed:
+                    # Only the successful placement path can announce a purchase.
+                    if not seen:
+                        question = "".join(wording).strip()
+                        if (
+                            question.endswith(("?", "？"))
+                            and len(question) < 240
+                            and not re.search(
+                                r"plac|confirm|success|order|book|buy|purchas|ऑर्डर|पक्का|भेज|हो गया|कर दिया",
+                                question,
+                                re.I,
+                            )
+                        ):
+                            emit("text_delta", question)
+                        else:
+                            emit(
+                                "text_delta",
+                                "Which dish or cart change would you like?",
+                            )
+                    return {"done": True}
+                errors = list(validators[name].iter_errors(args))
+                if errors:
+                    if corrections >= 1:
+                        emit("tool_error", "INVALID_ARGUMENTS")
+                        return {"done": True}
+                    corrections += 1
+                    # Ask for corrected input before any request is sent. Never drop a constraint.
+                    issues = [
+                        {"field": list(e.path), "rule": e.validator} for e in errors
+                    ]
+                    return {
+                        "done": False,
+                        "history": s["history"]
+                        + [
+                            {
+                                "validation": dict(
+                                    tool=name,
+                                    issues=issues,
+                                    instruction="Correct the tool arguments using only declared fields. Keep all user constraints. Use arrays for allergens and integer spice 0-3. No action was executed.",
+                                )
+                            }
+                        ],
+                    }
+                if name == "set_budget":
                     return {"done": True}
                 if name == "cancel_order" and not re.search(r"\bcancel\b", text):
                     emit("text_delta", "Please explicitly request cancellation.")
-                    return {"done": True}
-                if name == "set_budget" and ceiling:
-                    return {"done": True}
-                if name == "set_budget" and str(args.get("budget")) not in re.findall(
-                    r"\b\d+\b", text
-                ):
-                    emit("text_delta", "Please enter your budget in rupees.")
                     return {"done": True}
                 if name in ("search_restaurants", "get_menu", "optimize_cart"):
                     if re.search(r"\bspicy\b", text) and "less spicy" not in text:
@@ -262,7 +352,32 @@ async def agent(t, u, raw, state, emit):
                 emit("confirmation_required", pending)
             if name == "place_order":
                 pending = {}
+                if not data.get("order_id") or not data.get("status"):
+                    emit("tool_error", "ORDER_STATUS_UNKNOWN")
+                    return {"done": True, "pending": {}}
                 emit("order_placed", data)
+                emit(
+                    "text_delta",
+                    f"Order placed at {data['restaurant']} for ₹{data['total']}.",
+                )
+            elif not t.action:
+                if "dishes" in data:
+                    emit(
+                        "text_delta",
+                        f"Found {len(data['dishes'])} eligible options. "
+                        if data["dishes"]
+                        else "No matches within those limits. ",
+                    )
+                elif data.get("order_id"):
+                    emit(
+                        "text_delta",
+                        f"Delivery status — {data['status'].replace('_', ' ').lower()}. ",
+                    )
+                elif "total" in data:
+                    emit(
+                        "text_delta",
+                        f"Cart total ₹{data['total']} including delivery. ",
+                    )
             if name in ("add_to_cart", "set_budget", "place_order"):
                 emit("cart_updated", data)
             safe = {
@@ -298,7 +413,24 @@ async def agent(t, u, raw, state, emit):
                 done=bool(
                     t.action
                     or pending
-                    or name == "cancel_order"
+                    or name
+                    in (
+                        "track_order",
+                        "cancel_order",
+                        "history",
+                        "usual",
+                        "similar",
+                        "meal",
+                        "optimize_cart",
+                    )
+                    or (
+                        name in ("search_restaurants", "get_menu")
+                        and bool(data.get("dishes"))
+                        and not re.search(
+                            r"\b(add|swap|replace|order|karo|aur|checkout)\b|जोड़|बदल",
+                            text,
+                        )
+                    )
                     or (
                         name == "add_to_cart"
                         and not re.search(r"\b(and|aur|then|also|checkout)\b", text)

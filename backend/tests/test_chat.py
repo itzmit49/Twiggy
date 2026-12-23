@@ -62,7 +62,12 @@ def test_chat(monkeypatch):
             )
             assert "order_placed" not in await send(session=sid, text="yes")
             await send(session=sid, action="preview_order")
-            assert "order_placed" in await send(session=sid, text="yes")
+            assert "order_placed" not in await send(session=sid, text="yes")
+            assert not (await c.post("/api/history", json={})).json()["orders"]
+            assert "order_placed" not in await send(
+                session=sid, text="ऑर्डर पक्का करो", dictated=True
+            )
+            assert "order_placed" in await send(session=sid, text="confirm order")
             assert "order_placed" not in await send(session=sid, text="yes")
             c.headers["Authorization"] = "Bearer " + token()
             assert (await c.get("/api/sessions/" + sid)).status_code == 404
