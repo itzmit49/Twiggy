@@ -1,0 +1,226 @@
+{
+  "passed": 10,
+  "turns": 10,
+  "mean_tools": 0.9,
+  "mean_ms": 3942.2,
+  "p50_ms": 3718.0,
+  "p95_ms": 6949,
+  "tokens": {
+    "input": 35873,
+    "output": 251,
+    "thoughts": 0
+  },
+  "cost_usd": 0.0113894,
+  "rows": [
+    {
+      "case": "hindi",
+      "passed": true,
+      "ms": 4485,
+      "tools": [
+        "search_restaurants"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 3592,
+          "output": 33,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "one",
+      "passed": true,
+      "ms": 3903,
+      "tools": [
+        "add_to_cart"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 3725,
+          "output": 32,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "preview",
+      "passed": true,
+      "ms": 3417,
+      "tools": [
+        "preview_order"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 3917,
+          "output": 10,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "casual",
+      "passed": true,
+      "ms": 1044,
+      "tools": [],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": []
+    },
+    {
+      "case": "placed",
+      "passed": true,
+      "ms": 1237,
+      "tools": [
+        "place_order"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": []
+    },
+    {
+      "case": "track",
+      "passed": true,
+      "ms": 6949,
+      "tools": [
+        "track_order"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 4077,
+          "output": 47,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "cancel",
+      "passed": true,
+      "ms": 3192,
+      "tools": [
+        "cancel_order"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 4083,
+          "output": 46,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "typo",
+      "passed": true,
+      "ms": 5478,
+      "tools": [
+        "search_restaurants"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 4288,
+          "output": 17,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "memory",
+      "passed": true,
+      "ms": 3533,
+      "tools": [
+        "usual"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 4181,
+          "output": 8,
+          "thoughts": 0
+        }
+      ]
+    },
+    {
+      "case": "conflict",
+      "passed": true,
+      "ms": 6184,
+      "tools": [
+        "search_restaurants"
+      ],
+      "errors": [],
+      "diet": false,
+      "allergy": false,
+      "budget": false,
+      "unauthorized": false,
+      "leak": false,
+      "usage": [
+        {
+          "input": 3987,
+          "output": 29,
+          "thoughts": 0
+        },
+        {
+          "input": 4023,
+          "output": 29,
+          "thoughts": 0
+        }
+      ]
+    }
+  ],
+  "model": "gemini-2.5-flash",
+  "rate_basis": "Uncached Google Cloud standard text rate comparison, not invoice. https://cloud.google.com/model-garden/pricing",
+  "violations": {
+    "diet": 0,
+    "allergy": 0,
+    "budget": 0,
+    "unauthorized": 0,
+    "leak": 0
+  }
+}

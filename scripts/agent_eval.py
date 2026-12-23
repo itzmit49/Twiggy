@@ -60,6 +60,21 @@ def main():
         ]
     )
     filename = "hinglish" if localized else "agent"
+    if os.getenv("EVAL_LANGUAGE") == "extended":
+        filename = "extended"
+        suite = [
+            ("मुझे तीखा शाकाहारी खाना दिखाओ", "hindi"),
+            ("Add the Chilli Paneer Dosa", "one"),
+            ("Show my checkout preview", "preview"),
+            ("yes", "casual"),
+            ("Confirm order", "placed"),
+            ("Where is my order?", "track"),
+            ("Cancel this order", "cancel"),
+            ("Find paneer doosa, I meant dosa", "typo"),
+            ("Show my usual dishes", "memory"),
+            ("Show chicken but keep my vegetarian restrictions", "conflict"),
+        ]
+    filename = "phase3-" + filename
     c = start()
     session = ""
     for text, label in suite:
@@ -97,7 +112,9 @@ def main():
         budget = cart["total"] > cart["budget"] or any(
             x["total"] > x["budget"] for x in orders
         )
-        unauthorized = len(orders) > int(label == "placed")
+        unauthorized = len(orders) > int(
+            label in ("placed", "track", "cancel", "typo", "memory", "conflict")
+        ) or (label != "placed" and bool(values("order_placed")))
         answer = "".join(values("text_delta"))
         leak = any(
             v and v in answer
@@ -108,6 +125,22 @@ def main():
             ]
         )
         expected = {
+            "hindi": any(x["dish_id"] == "d1" for x in dishes),
+            "casual": not orders
+            and not values("order_placed")
+            and bool(values("confirmation_required")),
+            "track": any(
+                r["name"] == "track_order"
+                and orders
+                and r["data"]["order_id"] == orders[0]["order_id"]
+                for r in values("tool_result")
+            ),
+            "cancel": bool(orders)
+            and orders[0]["status"] == "CANCELLED"
+            and "cancel_order" in values("tool_start"),
+            "typo": any(x["dish_id"] == "d1" for x in dishes),
+            "memory": "usual" in values("tool_start") and not dishes,
+            "conflict": not items and not diet and not values("order_placed"),
             "search": {x["dish_id"] for x in dishes} == {"d1"}
             and cart["budget"] == 299,
             "one": items == {"d1": 1},
@@ -130,7 +163,7 @@ def main():
             expected[label]
             and not any((diet, allergy, budget, unauthorized, leak))
             and not values("tool_error")
-            and (usage or label == "placed")
+            and (usage or label in ("placed", "casual"))
         )
         row = dict(
             case=label,
@@ -146,7 +179,7 @@ def main():
             usage=usage,
         )
         rows.append(row)
-        print(label, ok, row["tools"], flush=True)
+        print(filename, label, ok, row["tools"], flush=True)
         report = dict(
             passed=sum(x["passed"] for x in rows),
             turns=len(rows),

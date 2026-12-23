@@ -16,3 +16,9 @@ A 15-minute invitation is a capability. Share one link privately per guest. The 
 The built-in client excludes purchase tools from Gemini. Session consent is cleared at turn start and on dismissal. A recognized speech transcript is editable. A voice-derived purchase command is blocked by the composer and requires the explicit review control. This browser check cannot attest consent for an external client. Rate-limited requests get a sanitized message. Credentials are never placed in Gemini prompt context. Do not paste credentials into chat.
 
 Production mode TWIGGY_PRODUCTION=1 requires PostgreSQL and at least 32 characters of signing secret. Limit reverse-proxy body sizes, configure TLS, validate DNS host settings, and add shared rate limiting before broad public use. Catalogue parsing validates each table within a transaction. Invalid records include row numbers. Dish descriptions are discarded. Names remain untrusted and require review for an official import. Historical synthetic checks do not establish complete injection resistance.
+
+## Final release checks
+
+A bare yes, okay, haan or similar acknowledgment never authorizes a purchase. Use the Confirm order button or an explicit supported purchase instruction after preview. Voice-derived purchase instructions are blocked by the UI and by the built-in chat route when marked as dictated. Neither signal is a secure proof of human identity. MCP clients can submit an ID directly only within its authenticated, valid scope.
+
+Use `python scripts/publication_check.py` before pushing. Keep local environment files, test databases, Inspector proxy logs, CLI credentials, production URLs with passwords and restricted datasets out of version control. Use an isolated production signing key. Existing rate limits are per-process and a multi-worker public service needs shared controls. Keep the model key server-side and avoid logging prompts, addresses, headers or raw exceptions.

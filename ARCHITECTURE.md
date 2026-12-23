@@ -74,3 +74,11 @@ The planner considers 1 to 20 portions including repeated dishes. Each state sto
 Gemini receives tool schemas from discovery. Explicit checkout consent bypasses model inference and calls the authenticated MCP endpoint. The client limits model retries to three attempts for transient errors. A successful cart write is checkpointed before additional model output. No tool mutation is blindly retried. Conversations can still race across tabs. Cart versions and placement ownership remain authoritative.
 
 Group links are hashed in invitations. A contribution binds a guest, stores the guest's reserved quantity by dish and calls the normal cart transaction under the host cart lock. The host's restrictions and each contributor's safety profile apply to every line. Personal contribution subtotals and the host's total are checked separately. The host closes the group to release guest reservations. Placement consumes links. After link expiry existing contributions remain reserved until removal or checkout.
+
+## Final contract boundaries
+
+The server checks the original MCP argument object against the Pydantic model before FastMCP conversion. This preserves strict quantity types and rejects unknown arguments such as an owner or override flag. Gemini uses schemas discovered over authenticated HTTP. The graph validates model calls against these schemas, allows one pre-dispatch correction and limits the historical context to ten entries with up to eight dishes per entry. A proposed meal never modifies a cart.
+
+SSE reports real calls, results, usage and validated text. The client receives status events at tool boundaries. A placement success message requires a successful place_order response with an order identifier and status. Casual assent keeps a pending review visible without purchasing. A dictated message is flagged separately by the browser. Session state is invalidated on dismissal. The database independently rechecks the signed-in owner's confirmation inside the cart transaction.
+
+The deployment target is Vercel for the SPA, Render for the single FastAPI and MCP service and Neon for PostgreSQL. Public routing and proxy behavior have not been tested.

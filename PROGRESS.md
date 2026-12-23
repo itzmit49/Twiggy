@@ -1,4 +1,14 @@
-﻿# Twiggy Genie • Phase 2
+# Twiggy Genie · Phase 3 · 2026-12-23
+
+The final local release passed 30 backend tests per database on SQLite and PostgreSQL 19, 74 isolated protocol scenarios, 30 synthetic baseline cases, 10 Chromium tests and 26 live synthetic turns. The Vite production build passed. The graphical Inspector connected and validated a cart. The Inspector CLI and Python SDK exercised all eight required tools. See [audit](docs/phase3.md) and [measurements](evals/results/phase3.md) for methodology, earlier failures and gaps.
+
+Changes include strict MCP input validation before coercion, explicit purchase consent, corrected invalid menu lookup, schema feedback for model calls, smaller history, Jain flag validation, accessible voice fallback and cross-device browser checks.
+
+The local app uses ports 5173 and 8000, with the isolated evaluation API on 8100. The PostgreSQL lab runs on loopback port 55433. No public remote or verified hosted URLs exist. Vercel login must be renewed. Confirm the GitHub unlock and owner, provision Neon and Render, follow [deployment](docs/deployment.md), then run official intents on a separate database when supplied. Real microphone and playback hardware remain untested. No official results are claimed.
+
+## Historical baseline
+
+# Twiggy Genie • Phase 2
 
 Local verification on 2026-12-22. All data is synthetic. The active application uses persistent SQLite on port 8000 and Vite on port 5173. The separate audit service uses phase2.db on port 8100. A dedicated PostgreSQL 19 test server was provisioned under ignored .local-tools because Docker was offline.
 

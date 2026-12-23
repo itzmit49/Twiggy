@@ -1,12 +1,22 @@
 # Twiggy Genie — Your Food, Your AI, Your Rules
 
-Local food ordering with authenticated MCP tools, catalogue constraints and explicit checkout. All restaurants and dishes are original synthetic development fixtures. Live Gemini ordering has been tested locally. Delivery is simulated. There is no real payment, official dataset or verified public deployment.
+Twiggy Genie takes natural-language food orders in English, Hindi and Hinglish. Its MCP server applies stored dietary restrictions and delivery-inclusive budgets, plans combinations from one kitchen and requires an explicit checkout decision.
 
-[Local app](http://localhost:5173) · [API docs](http://127.0.0.1:8000/docs) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Demo](docs/demo.md) · [Progress](PROGRESS.md)
+**Public app and MCP URLs are pending.** [Local app](http://localhost:5173) · [API docs](http://127.0.0.1:8000/docs) · Local Streamable HTTP at `http://127.0.0.1:8000/mcp`
 
-[Desktop menu](docs/menu.png) | [Mobile menu](docs/mobile.png) | [Phase 2 checks](docs/phase2.md) | [Live agent measurements](evals/results/live.md)
+[Submission](SUBMISSION.md) · [Audit matrix](docs/phase3.md) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Demo](docs/demo.md) · [Deployment](docs/deployment.md)
 
-![Reviewing a synthetic order in Chromium](docs/review.png)
+![Desktop menu in Chromium](docs/final-desktop.png)
+
+[Tablet](docs/final-tablet.png) · [Mobile](docs/final-mobile.png) · [Checkout](docs/review.png) · [Graphical Inspector](docs/inspector.png)
+
+## Architecture and results
+
+React and Vite consume FastAPI JSON and SSE. LangGraph sends authenticated calls to the same official MCP server used by external assistants. SQLAlchemy transactions validate the menu, profile, fees, cart version and confirmation before creating a single order. Gemini selects tools. The server owns prices and purchase decisions.
+
+All data is synthetic. Delivery is simulated. No payment or dispatch occurs. Unknown allergen metadata blocks dishes for allergic profiles, but catalogue labels cannot guarantee absence of cross-contact. The service cannot prove that an external client obtained human consent. No official results are available.
+
+The [live synthetic evaluation](evals/results/phase3.md) passed 26/26 turns. The [contract suite](docs/phase3.md) passed 74/74 scenarios including a process restart and changed prices. Earlier failures are preserved.
 
 ## Run on Windows
 
@@ -47,7 +57,7 @@ curl -X POST "$BASE_URL/api/eval/token" \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bangalore","budget":500}'
 ```
 
-Use the returned token as `Authorization: Bearer TOKEN` on each request to `$BASE_URL/mcp`. Choose Streamable HTTP in Inspector, enter the full endpoint and the bearer header, initialize, then list tools. Inspector CLI 1.0.9 discovered 15 tools and executed view_cart locally. The graphical client was not tested. The official Python client in scripts/run_evals.py uses this exact transport on loopback. The API mirrors tool names at POST /api/{name} with JSON bodies. Use {} for no arguments. See /docs and list_tools for exact input types. Domain failures have an error code in structuredContent.error.
+Use the returned token as `Authorization: Bearer TOKEN` on each request to `$BASE_URL/mcp`. Choose Streamable HTTP in Inspector, enter the full endpoint and the bearer header, initialize, then list tools. Inspector 1.0.9 discovered 15 tools locally. The GUI validated view_cart and the CLI completed all eight required calls. The official Python client in scripts/run_evals.py uses this exact transport on loopback. The API mirrors tool names at POST /api/{name} with JSON bodies. Use {} for no arguments. See /docs and list_tools for exact input types. Domain failures have an error code in structuredContent.error.
 
 | Tool | Input |
 |---|---|
@@ -80,11 +90,13 @@ npx.cmd playwright test --workers=1
 
 Pytest uses a temporary database. Browser and evaluation runs require the local servers and create development accounts and simulated orders. Use STEP_SECONDS=15. [Synthetic results](evals/results/synthetic.md) cover 30 isolated MCP cases with deterministic checks, including history readback. The live English and Hinglish evaluations use real Gemini calls and separate reports. No official scores are available. See PROGRESS.md for verified test counts and gaps.
 
-## Phase 2 verification
+## Final verification
 
-The final run passed 29 tests on SQLite and the same 29 on PostgreSQL 19. Five Chromium scenarios and 30 synthetic MCP cases passed. Live Gemini passed 11 English and 5 Hinglish **turns**. See [measurements and limitations](evals/results/live.md). For PostgreSQL tests set TWIGGY_TEST_PG=1 and PGPASSWORD for a dedicated local test role twiggy at 127.0.0.1:55433 with database creation permission. The suite creates a new database per run.
+From the root with the virtual environment active run `python -m pytest scripts/contract_cases.py -q` for the temporary HTTP lab. Run `python scripts/publication_check.py` before release. The final backend suite passed 30 tests on each database. Chromium passed 10 tests, the production build passed and 30/30 deterministic MCP cases passed. See [results](evals/results/phase3.md) for the English, extended and Hinglish live runs.
 
-Run scripts/agent_eval.py against a running development server with EVAL_BASE=http://127.0.0.1:8000 and a configured Gemini key. Set EVAL_LANGUAGE=hinglish for the mixed-language case. The default is a second isolated server at port 8100, which requires its own MCP_URL ending in /mcp. Each run creates synthetic accounts and can incur API charges. The client only accepts loopback targets. To reproduce Inspector discovery after obtaining a short-lived token, run the following in Bash. Replace tools/list with tools/call --tool-name view_cart to inspect the current cart.
+For PostgreSQL tests set TWIGGY_TEST_PG=1 and PGPASSWORD for a dedicated local test role twiggy at 127.0.0.1:55433 with database creation permission. The suite creates a new database per run.
+
+Run scripts/agent_eval.py against a running development server with EVAL_BASE=http://127.0.0.1:8000 and a configured Gemini key. Use EVAL_LANGUAGE=english, extended or hinglish. Each invocation replaces its corresponding phase3 report. The default is a second isolated server at port 8100, which requires its own MCP_URL ending in /mcp. Each run creates synthetic accounts and can incur API charges. The client only accepts loopback targets. To reproduce Inspector discovery after obtaining a short-lived token, run the following in Bash. Replace tools/list with tools/call --tool-name view_cart to inspect the current cart.
 
 ```bash
 npx @modelcontextprotocol/inspector@1.0.9 --cli --transport http "$BASE_URL/mcp" --header "Authorization: Bearer $TOKEN" --method tools/list
