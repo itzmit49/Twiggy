@@ -10,6 +10,8 @@ Twiggy Genie takes natural-language food orders in English, Hindi and Hinglish. 
 
 [Tablet](docs/final-tablet.png) · [Mobile](docs/final-mobile.png) · [Checkout](docs/review.png) · [Graphical Inspector](docs/inspector.png)
 
+[Setup](#run-on-windows) · [Test logins](#test-logins-and-demo-access) · [Endpoints and tools](#authentication-and-mcp) · [Feature status](#feature-status) · [AI usage log](#ai-usage-log) · [Verification](#verification)
+
 ## Architecture and results
 
 React and Vite consume FastAPI JSON and SSE. LangGraph sends authenticated calls to the same official MCP server used by external assistants. SQLAlchemy transactions validate the menu, profile, fees, cart version and confirmation before creating a single order. Gemini selects tools. The server owns prices and purchase decisions.
@@ -23,6 +25,7 @@ The [live synthetic evaluation](evals/results/phase3.md) passed 26/26 turns. The
 Use Python 3.13 and Node 22. From the repository root in PowerShell, create a virtual environment if needed.
 
 ```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe -m alembic upgrade head
@@ -40,7 +43,7 @@ npm.cmd run dev
 
 Select Explore as guest. Use Browse all, Add, Review order and Confirm order. Each guest receives an isolated account. Register for return visits. If restarting the backend without a fixed signing key, sign in again.
 
-SQLite persists in twiggy.db by default. Copy .env.example to .env only on a fresh installation. Set a random JWT_SECRET and a URL-safe POSTGRES_PASSWORD. For PostgreSQL use DATABASE_URL with the postgresql+psycopg driver or start the whole stack using docker compose up --build with a running engine. Use a fresh development database for synthetic seed data. The container startup seeds the fixture.
+SQLite persists in twiggy.db by default. The setup command preserves any existing `.env`. See [`.env.example`](.env.example) for defaults. Set a random JWT_SECRET and a URL-safe POSTGRES_PASSWORD. For PostgreSQL use DATABASE_URL with the postgresql+psycopg driver or start the whole stack using docker compose up --build with a running engine. Use a fresh development database for synthetic seed data. The container startup seeds the fixture.
 
 GEMINI_API_KEY enables optional native model tool selection and streaming. GEMINI_MODEL selects a Gemini model. The explicit buttons work without credentials. MCP_URL must resolve to the same backend from the server process. Set WEB_ORIGIN to the browser origin. VITE_API_URL can be set at frontend build time, otherwise Vite proxies /api. Set STEP_SECONDS for the simulated stage duration, CONFIRM_SECONDS for checkout validity and SPEED_KMH for travel. ETA adds preparation to Haversine travel at 20 km/h by default and falls back to 4 km. No live traffic.
 
@@ -48,7 +51,13 @@ GEMINI_API_KEY enables optional native model tool selection and streaming. GEMIN
 
 See [field mapping](docs/mapping.md). Use python -m scripts.seed --folder path/to/data --mapping path/to/map.json. Supply restaurants and dishes as CSV or arrays of JSON objects. JSON takes precedence. The optional map has the form `{"dishes":{"cost":"price"},"restaurants":{"title":"name"}}`. IDs are source strings. The importer upserts matching keys and retains unrelated records. Use an empty database to replace development fixtures. Reconcile units, labels, licensing and geographic coverage before importing official data.
 
-## Authentication and MCP
+## Test Logins and Demo Access
+
+| Access | How to sign in |
+|---|---|
+| Browser demo | Open [Twiggy](http://localhost:5173) and select **Explore as guest** for a fresh account and cart. No password is needed. |
+| Returning user | Register once, then sign in with the same email and password. The demo has no shared test credentials. |
+| API or MCP evaluator | Run the Bash command below to create an isolated account with a one-hour bearer token. Keep the token private. |
 
 ```bash
 BASE_URL=http://127.0.0.1:8000
@@ -57,7 +66,9 @@ curl -X POST "$BASE_URL/api/eval/token" \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bangalore","budget":500}'
 ```
 
-Use the returned token as `Authorization: Bearer TOKEN` on each request to `$BASE_URL/mcp`. Choose Streamable HTTP in Inspector, enter the full endpoint and the bearer header, initialize, then list tools. Inspector 1.0.9 discovered 15 tools locally. The GUI validated view_cart and the CLI completed all eight required calls. The official Python client in scripts/run_evals.py uses this exact transport on loopback. The API mirrors tool names at POST /api/{name} with JSON bodies. Use {} for no arguments. See /docs and list_tools for exact input types. Domain failures have an error code in structuredContent.error.
+## Authentication and MCP
+
+Use the returned `token` as `Authorization: Bearer TOKEN` on each request to `$BASE_URL/mcp`. Choose Streamable HTTP in Inspector, enter the full endpoint and the bearer header, initialize, then list tools. Inspector 1.0.9 discovered 15 tools locally. The GUI validated view_cart and the CLI completed all eight required calls. The official Python client in scripts/run_evals.py uses this exact transport on loopback. The API mirrors tool names at POST /api/{name} with JSON bodies. Use {} for no arguments. See /docs and list_tools for exact input types. Domain failures have an error code in structuredContent.error.
 
 | Tool | Input |
 |---|---|
@@ -72,25 +83,12 @@ Use the returned token as `Authorization: Bearer TOKEN` on each request to `$BAS
 | set_budget | budget in whole rupees |
 | approve_high_value | confirmation_id |
 | history | {} |
-| usual, similar, meal | Optional search filters |
+| usual | Optional search filters |
+| similar | Optional search filters |
+| meal | Optional search filters |
 | optimize_cart | quantity from 1 to 20 plus optional search filters |
 
 Search returns eligible dishes with restaurant metadata. One restaurant per cart, ₹20 delivery, no taxes. Cart totals include fees. Budget reductions may leave a blocked cart that can be edited. Preview binds the version, snapshot, user, address and final amount for five minutes by default. After explicit review submit place_order. Above ₹2,000 first call approve_high_value with the same ID. Retry only with the original idempotency key. Cancel before preparation.
-
-## Test Logins and Demo Access
-
-There are no fixed, seeded email/password test credentials documented for public use. For the interactive demo, start the local services using [Run on Windows](#run-on-windows), open the app and select **Explore as guest**. Each use creates a separate guest account and cart; no password is needed.
-
-Evaluators can request a fresh bearer token from the local API with a synthetic profile:
-
-```bash
-BASE_URL=http://127.0.0.1:8000
-curl -X POST "$BASE_URL/api/eval/token" \
-  -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bangalore","budget":500}'
-```
-
-The response contains a `token` field. Send it as `Authorization: Bearer TOKEN` to `$BASE_URL/mcp` or the authenticated API. The token expires after one hour. This evaluation flow creates a fresh isolated account; it is not a reusable test login. Do not publish or commit issued tokens.
 
 ## Feature Status
 
@@ -109,22 +107,11 @@ Status reflects recorded project evidence. Local tests and a synthetic Gemini ev
 
 ## AI Usage Log
 
-### Development assistance and provenance
-
-The repository does not retain a reliable, task-by-task record of which development activities were performed with AI assistance. Git history and project reports describe work and test outcomes, but do not attribute earlier planning, code changes or reviews to a particular assistant. To avoid inventing development history, the entries below separate recorded evidence from unverified AI attribution.
-
-| Activity | What project records support | AI attribution |
-|---|---|---|
-| Architecture planning | Architecture diagrams, data model and engineering trade-offs are documented in [ARCHITECTURE.md](ARCHITECTURE.md) | Earlier AI involvement is not recorded |
-| Implementation and debugging | Git history records iterative feature, contract and UI changes | Which changes were AI-assisted is not recorded |
-| Testing | Test suites, local test counts and synthetic Gemini evaluation results are recorded in [Verification](#verification), [phase3.md](docs/phase3.md) and [phase3 results](evals/results/phase3.md) | The records do not identify who authored or ran each test |
-| Security auditing | Security boundaries and limitations are documented in [SECURITY.md](SECURITY.md); adversarial checks and a publication preflight are recorded | Earlier AI involvement and independent reviewer sign-off are not recorded |
-| Documentation | Project documentation and submission evidence are present in the repository | Earlier AI authorship is not recorded |
-| This README update | Prepared with an AI coding assistant using the existing project files and recorded evidence | AI-assisted; this does not establish AI authorship of prior project work |
-
-### Runtime AI is separate
-
-At runtime, the optional Gemini integration selects tools through LangGraph; the server remains authoritative for prices, restrictions and order placement. Checkout still requires the explicit confirmation flow. The recorded live Gemini runs used synthetic data; they are runtime evaluation, not evidence of which AI tools assisted development. Project records contain test results, but do not identify a human reviewer for every change, so those results should not be read as independent human approval.
+| Use | Details |
+|---|---|
+| Documentation | OpenAI Codex reviewed the repository, consolidated setup and test access instructions, and documented the API and MCP tool mapping. Earlier development assistance is unrecorded. |
+| Ordering | Gemini optionally selects tools through LangGraph. The backend checks prices, dietary restrictions, budgets and checkout confirmation. |
+| Evaluation | [Recorded Gemini runs](evals/results/phase3.md) passed 26 of 26 synthetic turns across English, Hindi follow-ups and Hinglish. Coverage is limited and results can vary. |
 
 ## Verification
 
