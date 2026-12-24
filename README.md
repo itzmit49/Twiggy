@@ -77,6 +77,55 @@ Use the returned token as `Authorization: Bearer TOKEN` on each request to `$BAS
 
 Search returns eligible dishes with restaurant metadata. One restaurant per cart, ₹20 delivery, no taxes. Cart totals include fees. Budget reductions may leave a blocked cart that can be edited. Preview binds the version, snapshot, user, address and final amount for five minutes by default. After explicit review submit place_order. Above ₹2,000 first call approve_high_value with the same ID. Retry only with the original idempotency key. Cancel before preparation.
 
+## Test Logins and Demo Access
+
+There are no fixed, seeded email/password test credentials documented for public use. For the interactive demo, start the local services using [Run on Windows](#run-on-windows), open the app and select **Explore as guest**. Each use creates a separate guest account and cart; no password is needed.
+
+Evaluators can request a fresh bearer token from the local API with a synthetic profile:
+
+```bash
+BASE_URL=http://127.0.0.1:8000
+curl -X POST "$BASE_URL/api/eval/token" \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bangalore","budget":500}'
+```
+
+The response contains a `token` field. Send it as `Authorization: Bearer TOKEN` to `$BASE_URL/mcp` or the authenticated API. The token expires after one hour. This evaluation flow creates a fresh isolated account; it is not a reusable test login. Do not publish or commit issued tokens.
+
+## Feature Status
+
+Status reflects recorded project evidence. Local tests and a synthetic Gemini evaluation do not establish production readiness.
+
+| Status | Feature | Verification and limits |
+|---|---|---|
+| [x] Implemented and verified locally | Guest access, authenticated MCP, 15 tools, guarded cart and explicit checkout | Inspector and SDK workflows plus the local contract suite; no public MCP verification |
+| [x] Implemented and verified locally | Backend behavior on SQLite and PostgreSQL; browser layouts and production frontend build | 30 backend tests per database, 74 contract scenarios, 10 Chromium tests and a successful Vite build, all local |
+| [x] Implemented and evaluated with synthetic data | Gemini/LangGraph tool selection for English, Hindi follow-ups and Hinglish | 26/26 synthetic turns across recorded runs; limited language coverage and results can vary. Gemini is an optional runtime dependency |
+| [~] Partially implemented | Voice input and playback | Browser behavior was tested with simulated speech; physical microphone and speaker behavior is unverified |
+| [~] Simulated | Delivery estimates and order progress | Synthetic catalogue and simulated status transitions; no live traffic, restaurant operations, payment or dispatch |
+| [~] Prepared but not production-verified | Render/Vercel deployment configuration | Configuration exists, but no public deployment, reverse-proxy check or unauthenticated incognito run has been verified |
+| [ ] Pending | Official competition dataset and official evaluation | Only synthetic data and results are available; no official score is claimed |
+| [ ] Pending | Public application and MCP URLs | Public hosting and production routing remain unverified |
+
+## AI Usage Log
+
+### Development assistance and provenance
+
+The repository does not retain a reliable, task-by-task record of which development activities were performed with AI assistance. Git history and project reports describe work and test outcomes, but do not attribute earlier planning, code changes or reviews to a particular assistant. To avoid inventing development history, the entries below separate recorded evidence from unverified AI attribution.
+
+| Activity | What project records support | AI attribution |
+|---|---|---|
+| Architecture planning | Architecture diagrams, data model and engineering trade-offs are documented in [ARCHITECTURE.md](ARCHITECTURE.md) | Earlier AI involvement is not recorded |
+| Implementation and debugging | Git history records iterative feature, contract and UI changes | Which changes were AI-assisted is not recorded |
+| Testing | Test suites, local test counts and synthetic Gemini evaluation results are recorded in [Verification](#verification), [phase3.md](docs/phase3.md) and [phase3 results](evals/results/phase3.md) | The records do not identify who authored or ran each test |
+| Security auditing | Security boundaries and limitations are documented in [SECURITY.md](SECURITY.md); adversarial checks and a publication preflight are recorded | Earlier AI involvement and independent reviewer sign-off are not recorded |
+| Documentation | Project documentation and submission evidence are present in the repository | Earlier AI authorship is not recorded |
+| This README update | Prepared with an AI coding assistant using the existing project files and recorded evidence | AI-assisted; this does not establish AI authorship of prior project work |
+
+### Runtime AI is separate
+
+At runtime, the optional Gemini integration selects tools through LangGraph; the server remains authoritative for prices, restrictions and order placement. Checkout still requires the explicit confirmation flow. The recorded live Gemini runs used synthetic data; they are runtime evaluation, not evidence of which AI tools assisted development. Project records contain test results, but do not identify a human reviewer for every change, so those results should not be read as independent human approval.
+
 ## Verification
 
 ```powershell
