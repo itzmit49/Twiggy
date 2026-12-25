@@ -1,10 +1,18 @@
-# Twiggy Genie · Phase 3 · 2026-12-23
+# Twiggy Genie deployment progress
 
+## 2026-12-25 · Local review complete, hosting unverified
+
+- Parsed the Render Blueprint and checked the production entry point, environment settings and Alembic history at f1053d2. GitHub origin is configured for itzmit49/Twiggy.
+- Applied migrations through 6dc3d664a26b and ran the synthetic seed twice on in-memory SQLite. Both runs reported 3 restaurants and 10 dishes. The readiness handler passed.
+- Imported the production app with a dummy PostgreSQL URL and temporary signing key. SQLAlchemy selected psycopg and retained sslmode=require. This did not connect to Neon.
+- Verification is blocked here by missing database access, provider credentials and confirmed public URLs. No hosted build failure has been established. Check Render settings and logs, confirm Neon revision and catalogue, then test public API, frontend and MCP using the [deployment checklist](docs/deployment.md).
+
+## Phase 3 · 2026-12-23
 The final local release passed 30 backend tests per database on SQLite and PostgreSQL 19, 74 isolated protocol scenarios, 30 synthetic baseline cases, 10 Chromium tests and 26 live synthetic turns. The Vite production build passed. The graphical Inspector connected and validated a cart. The Inspector CLI and Python SDK exercised all eight required tools. See [audit](docs/phase3.md) and [measurements](evals/results/phase3.md) for methodology, earlier failures and gaps.
 
 Changes include strict MCP input validation before coercion, explicit purchase consent, corrected invalid menu lookup, schema feedback for model calls, smaller history, Jain flag validation, accessible voice fallback and cross-device browser checks.
 
-The local app uses ports 5173 and 8000, with the isolated evaluation API on 8100. The PostgreSQL lab runs on loopback port 55433. No public remote or verified hosted URLs exist. Vercel login must be renewed. Confirm the GitHub unlock and owner, provision Neon and Render, follow [deployment](docs/deployment.md), then run official intents on a separate database when supplied. Real microphone and playback hardware remain untested. No official results are claimed.
+The local app uses ports 5173 and 8000, with the isolated evaluation API on 8100. The PostgreSQL lab runs on loopback port 55433. At this checkpoint hosting was unverified and the saved Vercel login had failed. Run official intents on a separate database when supplied. Real microphone and playback hardware remain untested. No official results are claimed.
 
 ## Historical baseline
 
