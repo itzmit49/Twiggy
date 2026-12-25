@@ -73,7 +73,7 @@ async def lifespan(app):
 api.router.lifespan_context = lifespan
 api.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:5173")],
+    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:5173").rstrip("/")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
