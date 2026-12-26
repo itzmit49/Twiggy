@@ -2,7 +2,13 @@
 
 Twiggy Genie takes natural-language food orders in English, Hindi and Hinglish. Its MCP server applies stored dietary restrictions and delivery-inclusive budgets, plans combinations from one kitchen and requires an explicit checkout decision.
 
-**Public app and MCP URLs are pending.** [Local app](http://localhost:5173) · [API docs](http://127.0.0.1:8000/docs) · Local Streamable HTTP at `http://127.0.0.1:8000/mcp`
+## Live Demo
+
+**[Open Twiggy Genie](https://twiggy-genie-puce-eight.vercel.app/)** · [GitHub repository](https://github.com/itzmit49/Twiggy) · [API documentation](https://twiggy-backend-pajm.onrender.com/docs)
+
+[Backend](https://twiggy-backend-pajm.onrender.com) (use [readiness](https://twiggy-backend-pajm.onrender.com/ready) to check availability) · [MCP endpoint](https://twiggy-backend-pajm.onrender.com/mcp) (requires authentication)
+
+[Local app](http://localhost:5173) · [Local API docs](http://127.0.0.1:8000/docs) · Local Streamable HTTP at `http://127.0.0.1:8000/mcp`
 
 [Submission](SUBMISSION.md) · [Audit matrix](docs/phase3.md) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Demo](docs/demo.md) · [Deployment](docs/deployment.md)
 
@@ -96,14 +102,14 @@ Status reflects recorded project evidence. Local tests and a synthetic Gemini ev
 
 | Status | Feature | Verification and limits |
 |---|---|---|
-| [x] Implemented and verified locally | Guest access, authenticated MCP, 15 tools, guarded cart and explicit checkout | Inspector and SDK workflows plus the local contract suite; no public MCP verification |
+| [x] Implemented and verified locally | Guest access, authenticated MCP, 15 tools, guarded cart and explicit checkout | Inspector and SDK workflows plus the local contract suite |
 | [x] Implemented and verified locally | Backend behavior on SQLite and PostgreSQL; browser layouts and production frontend build | 30 backend tests per database, 74 contract scenarios, 10 Chromium tests and a successful Vite build, all local |
 | [x] Implemented and evaluated with synthetic data | Gemini/LangGraph tool selection for English, Hindi follow-ups and Hinglish | 26/26 synthetic turns across recorded runs; limited language coverage and results can vary. Gemini is an optional runtime dependency |
 | [~] Partially implemented | Voice input and playback | Browser behavior was tested with simulated speech; physical microphone and speaker behavior is unverified |
 | [~] Simulated | Delivery estimates and order progress | Synthetic catalogue and simulated status transitions; no live traffic, restaurant operations, payment or dispatch |
-| [~] Prepared but not production-verified | Render/Vercel deployment configuration | Configuration exists, but no public deployment, reverse-proxy check or unauthenticated incognito run has been verified |
+| [x] Deployed | Vercel frontend and Render backend | The app page, API docs and readiness check returned HTTP 200. End-to-end ordering in production remains unverified. |
+| [~] Authentication required | Production MCP endpoint | An unauthenticated GET returned HTTP 401. Authenticated production tool calls remain unverified. |
 | [ ] Pending | Official competition dataset and official evaluation | Only synthetic data and results are available; no official score is claimed |
-| [ ] Pending | Public application and MCP URLs | Public hosting and production routing remain unverified |
 
 ## AI Usage Log
 
@@ -142,4 +148,6 @@ Use Plan for two for a read-only combination. Taste preferences supports cuisine
 
 ## Deployment
 
-See [hosting checklist](docs/deployment.md), render.yaml and frontend/vercel.json. The public repository and externally verified HTTPS URLs are pending.
+The [Live Demo](#live-demo) links point to the Vercel app, public GitHub repository and Render services. The backend root returned HTTP 404. Use `/ready` for health checks and `/docs` for Swagger UI.
+
+See the [hosting checklist](docs/deployment.md), `render.yaml` and `frontend/vercel.json` for deployment settings.

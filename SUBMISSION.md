@@ -2,13 +2,15 @@
 
 Order Indian food conversationally while the same authenticated MCP tools enforce dietary limits, budget and checkout consent for Genie and external clients.
 
-**Submission status** — Tested locally with synthetic data. Publication pending.
+**Submission status** — Deployed on Vercel and Render. Evaluation results use synthetic data. No official score is available.
 
 | Destination | Status |
 |---|---|
-| Public GitHub | No remote configured. Verify the unlock date before creating the new repository |
-| Live application | Public URL pending. [Local application](http://localhost:5173) |
-| MCP | Public HTTPS URL pending. Local Streamable HTTP at `http://127.0.0.1:8000/mcp` |
+| Public GitHub | [itzmit49/Twiggy](https://github.com/itzmit49/Twiggy) |
+| Live application | [Open Twiggy Genie](https://twiggy-genie-puce-eight.vercel.app/) · [Local application](http://localhost:5173) |
+| Backend | [Render base URL](https://twiggy-backend-pajm.onrender.com) returned HTTP 404 at the root. The [readiness check](https://twiggy-backend-pajm.onrender.com/ready) returned HTTP 200. |
+| API documentation | [Swagger UI](https://twiggy-backend-pajm.onrender.com/docs) |
+| MCP | [Production Streamable HTTP](https://twiggy-backend-pajm.onrender.com/mcp) returned HTTP 401 without authentication. Local Streamable HTTP at `http://127.0.0.1:8000/mcp` |
 | Evaluator | POST `/api/eval/token` on the backend, no preexisting account required |
 
 [Desktop](docs/final-desktop.png) · [Tablet](docs/final-tablet.png) · [Phone](docs/final-mobile.png) · [Inspector](docs/inspector.png)
@@ -26,4 +28,4 @@ The [audit matrix](docs/phase3.md) maps M1 authentication, M2 commerce, M3 MCP, 
 
 Follow [setup and token instructions](README.md), then the [five-minute walkthrough](docs/demo.md). Use a guest with a vegetarian diet, peanut allergy, Bangalore and ₹500 budget. Ask for spicy food under ₹300. Edit quantities and swap, demonstrate a blocked allergen and stale token, then explicitly confirm the reviewed order. Track it and show the Inspector client. A bare yes cannot place the order.
 
-[Deployment steps](docs/deployment.md) cover the missing account actions. Complete public verification and official data import before entering URLs or claiming an official result.
+The public app page, GitHub repository and API documentation returned HTTP 200. End-to-end ordering and authenticated MCP calls remain unverified in production. See the [deployment steps](docs/deployment.md) for hosting details.
